@@ -1,0 +1,13 @@
+{
+  "name": "Sổ Cưới",
+  "short_name": "Sổ Cưới",
+  "description": "Theo dõi việc, chi phí và khách mời cho đám cưới — không sót, không vội.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F6EEE1",
+  "theme_color": "#7E2231",
+  "lang": "vi",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
