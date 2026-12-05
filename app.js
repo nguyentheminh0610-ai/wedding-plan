@@ -109,7 +109,7 @@ function setTaskDeadline(t, iso) {
 function taskMoney(t) { return state.expenses.find(e => e.taskId === t.id); }
 function ensureTaskMoney(t) {
   let e = taskMoney(t);
-  if (!e) { e = { id: uid(), taskId: t.id, title: t.title, categoryId: null, vendorId: null, eventId: t.eventId || null, planned: 0, installments: [], note: '' }; state.expenses.push(e); }
+  if (!e) { e = { id: uid(), taskId: t.id, title: t.title, categoryId: null, vendorId: null, eventId: t.eventId || null, planned: 0, actualPaid: 0, installments: [], note: '' }; state.expenses.push(e); }
   return e;
 }
 function eventMoney(evId) { const es = state.expenses.filter(e => (e.eventId || null) === evId); return { planned: sum(es, e => e.planned), paid: sum(es, expPaid) }; }
@@ -128,7 +128,29 @@ function statusPill(t) {
   return `<span class="pill ${STATUS_PILL[s][0]}">${txt}</span>`;
 }
 const eventProgress = evId => { const ts = state.tasks.filter(t => (t.eventId || null) === evId); return ts.length ? Math.round(sum(ts, t => t.progress || 0) / ts.length) : 0; };
-const expPaid = e => sum((e.installments || []).filter(i => i.paid), i => i.amount);
+function countdownInfo(ev) {
+  if (!ev.date) return { text: 'chưa đặt ngày', cls: 'neutral' };
+  const d = daysDiff(todayISO(), ev.date);
+  if (d < 0) return { text: `qua ${-d} ngày`, cls: 'neutral' };
+  if (d === 0) return { text: 'Hôm nay', cls: 'danger' };
+  return { text: `còn ${d} ngày`, cls: d <= 14 ? 'warn' : 'accent' };
+}
+// Bullet chart: track hẹp = Thực tế (đã chi), vạch đứng = Dự kiến (mục tiêu)
+function bulletChart(planned, actual, { compact } = {}) {
+  planned = Number(planned) || 0; actual = Number(actual) || 0;
+  if (!planned && !actual) return '';
+  const basis = Math.max(planned, actual, 1) * 1.05;
+  const actualPct = Math.min(100, actual / basis * 100);
+  const plannedPct = planned ? Math.min(100, planned / basis * 100) : null;
+  const over = planned > 0 && actual > planned * 1.001;
+  const cls = over ? 'over' : (planned && actual >= planned ? 'ok' : '');
+  return `<div class="bullet-track ${compact ? 'compact' : ''}"><div class="bullet-fill ${cls}" style="width:${actualPct}%"></div>${plannedPct !== null ? `<div class="bullet-tick" style="left:${plannedPct}%" title="Dự kiến ${fmtMoney(planned)}"></div>` : ''}</div>`;
+}
+function bulletRow(label, sub, planned, actual) {
+  const chart = bulletChart(planned, actual); if (!chart) return '';
+  return `<div class="bullet-row"><div class="bullet-label">${esc(label)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>${chart}<div class="bullet-figures num">${fmtTr(actual)}<span class="faint">/${fmtTr(planned)}</span></div></div>`;
+}
+const expPaid = e => (e.installments && e.installments.length) ? sum(e.installments.filter(i => i.paid), i => i.amount) : (e.actualPaid || 0);
 const guestSeats = (evId) => sum(state.guests.filter(g => !evId || (g.eventIds || []).includes(evId)), g => g.headcount || 1);
 
 // ---------- Undo / toast ----------
@@ -286,10 +308,18 @@ function renderOverview(mode) {
     return;
   }
 
-  const evRows = sortedEvents().map(e => { const n = tasks.filter(t => t.eventId === e.id).length, p = eventProgress(e.id); return `<div class="prog-row"><div class="name">${esc(e.name)}<span class="sub">${e.date ? fmtD(e.date, true) : 'chưa đặt ngày'} · ${n} việc</span></div><div class="track"><div class="bar-track"><div class="bar-fill ${e.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div></div><div class="pct">${p}%</div></div>`; });
-  const gen = tasks.filter(t => !t.eventId); if (gen.length) { const p = eventProgress(null); evRows.push(`<div class="prog-row"><div class="name">Việc chung<span class="sub">${gen.length} việc</span></div><div class="track"><div class="bar-track"><div class="bar-fill ok" style="width:${p}%"></div></div></div><div class="pct">${p}%</div></div>`); }
-  const evMoneyRows = sortedEvents().map(e => { const m = eventMoney(e.id); if (!m.planned && !m.paid) return ''; return `<div class="prog-row"><div class="name">${esc(e.name)}</div><div class="track"><div class="bar-track"><div class="bar-fill ${m.planned && m.paid >= m.planned ? 'ok' : ''}" style="width:${m.planned ? Math.min(100, m.paid / m.planned * 100) : 0}%"></div></div></div><div class="pct num">${fmtTr(m.paid)}/${fmtTr(m.planned)}</div></div>`; }).join('');
-  const catRows = cats('expenseCategory').map(c => { const es = state.expenses.filter(e => e.categoryId === c.id); if (!es.length) return ''; const pl = sum(es, e => e.planned), pd = sum(es, expPaid); return `<div class="prog-row"><div class="name">${esc(c.label)}</div><div class="track"><div class="bar-track"><div class="bar-fill ${pl && pd >= pl ? 'ok' : ''}" style="width:${pl ? Math.min(100, pd / pl * 100) : 0}%"></div></div></div><div class="pct num">${fmtTr(pd)}/${fmtTr(pl)}</div></div>`; }).join('');
+  // Thẻ "Sự kiện" gộp: đếm ngược + tiến độ việc + ngân sách của từng sự kiện, 1 chỗ duy nhất
+  const evRows = sortedEvents().map(e => {
+    const n = tasks.filter(t => t.eventId === e.id).length, p = eventProgress(e.id);
+    const cd = countdownInfo(e); const m = eventMoney(e.id);
+    return `<div class="event-ov-row"><div class="eo-head"><span class="eo-name">${esc(e.name)}</span><span class="pill ${cd.cls}">${cd.text}</span><span class="eo-sub">${e.date ? fmtD(e.date, true) : ''}${e.date ? ' · ' : ''}${n} việc · tiến độ ${p}%</span></div>
+      <div class="bar-track"><div class="bar-fill ${e.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div>
+      ${(m.planned || m.paid) ? `<div class="eo-money">${bulletChart(m.planned, m.paid, { compact: true })}<span class="num small">${fmtTr(m.paid)}<span class="faint">/${fmtTr(m.planned)}</span></span></div>` : ''}
+    </div>`;
+  });
+  const gen = tasks.filter(t => !t.eventId);
+  if (gen.length) { const p = eventProgress(null); evRows.push(`<div class="event-ov-row"><div class="eo-head"><span class="eo-name">Việc chung</span><span class="eo-sub">${gen.length} việc · tiến độ ${p}%</span></div><div class="bar-track"><div class="bar-fill ok" style="width:${p}%"></div></div></div>`); }
+  const catBullets = cats('expenseCategory').map(c => { const es = state.expenses.filter(e => e.categoryId === c.id); if (!es.length) return ''; return bulletRow(c.label, null, sum(es, e => e.planned), sum(es, expPaid)); }).filter(Boolean).sort((a, b) => b.length - a.length).join('');
 
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Tổng quan</h1><p>Tiến độ việc, ngân sách và khách mời — gộp từ mọi sự kiện.</p></div><div class="actions">${seg}</div></div>
     <div class="stat-grid">
@@ -300,15 +330,17 @@ function renderOverview(mode) {
     </div>
     <div class="cols-2">
       <div>
-        <div class="card"><div class="card-head"><h3>Tiến độ theo sự kiện</h3><a class="btn ghost sm" href="#/plan">Mở Kế hoạch</a></div><div class="card-body">${evRows.join('') || '<div class="empty">Chưa có sự kiện.</div>'}</div></div>
+        <div class="card"><div class="card-head"><h3>Sự kiện &amp; đếm ngược</h3><a class="btn ghost sm" href="#/plan">Mở Kế hoạch</a></div><div class="card-body">${evRows.join('') || '<div class="empty">Chưa có sự kiện.</div>'}</div></div>
         <div class="card"><div class="card-head"><h3>Việc cần chú ý</h3></div><div class="card-body">${attention.length ? attention.slice(0, 8).map(t => `<div class="list-row clickable" data-task="${t.id}"><div class="t"><div class="title">${esc(t.title)}</div><div class="meta">${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%</div></div>${statusPill(t)}</div>`).join('') : '<div class="empty">Không có việc nào cần chú ý. Tốt!</div>'}</div></div>
       </div>
       <div>
-        <div class="card"><div class="card-head"><h3>Ngân sách</h3><a class="btn ghost sm" href="#/expenses">Mở Chi phí</a></div>
-          <div class="card-body pad"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span class="small muted">Đã trả / ngân sách</span><span class="num" style="font-family:var(--font-display);font-size:1.3rem;font-weight:600"><span style="color:var(--accent)">${fmtTr(paid)}</span><span class="faint"> / ${fmtTr(budget)}</span></span></div>
-          <div class="bar-track" style="height:10px"><div class="bar-fill ${paid > budget ? 'warn' : ''}" style="width:${budget ? Math.min(100, paid / budget * 100) : 0}%"></div></div>
-          <div class="small faint" style="margin-top:6px">Dự kiến đã lên ${fmtTr(planned)} · còn ${fmtTr(budget - paid)}${dueSoon.length ? ` · sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày` : ''}</div></div>
-          ${evMoneyRows ? `<div class="section-title" style="padding:0 18px;margin:10px 0 0">Theo sự kiện</div><div class="card-body">${evMoneyRows}</div>` : ''}${catRows ? `<div class="section-title" style="padding:0 18px;margin:6px 0 0">Theo hạng mục</div><div class="card-body">${catRows}</div>` : ''}
+        <div class="card"><div class="card-head"><h3>Ngân sách — dự kiến &amp; thực tế</h3><a class="btn ghost sm" href="#/plan">Mở Kế hoạch</a></div>
+          <div class="card-body pad">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span class="small muted">Tổng: đã chi / ngân sách</span><span class="num" style="font-family:var(--font-display);font-size:1.3rem;font-weight:600"><span style="color:var(--accent)">${fmtTr(paid)}</span><span class="faint"> / ${fmtTr(budget)}</span></span></div>
+            ${bulletChart(budget, paid)}
+            <div class="small faint" style="margin-top:8px">Vạch đứng = ngân sách/dự kiến · cột = đã chi thực tế. Dự kiến các khoản đã lên ${fmtTr(planned)}${dueSoon.length ? ` · sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày` : ''}</div>
+          </div>
+          ${catBullets ? `<div class="section-title" style="padding:0 18px;margin:4px 0 0">Theo hạng mục</div><div class="card-body pad" style="padding-top:4px">${catBullets}</div>` : ''}
         </div>
         <div class="card"><div class="card-head"><h3>Khách mời</h3><a class="btn ghost sm" href="#/guests">Mở Khách mời</a></div>
           <div class="card-body pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
@@ -321,14 +353,14 @@ function renderOverview(mode) {
       </div>
     </div></section>`;
   view().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderOverview(b.dataset.mode));
-  view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => { expandedTaskId = el.dataset.task; location.hash = '#/plan'; });
+  view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => { location.hash = '#/plan'; });
 }
 
-let expandedTaskId = null, addingEvent = false;
+let addingEvent = false;
 function renderPlan(sub) {
   const gantt = sub === 'gantt';
   const segA = (on, href, label) => `<a class="${on ? 'on' : ''}" href="${href}" style="text-decoration:none;padding:6px 14px;font-size:.78rem;font-weight:600;color:${on ? 'var(--accent-ink)' : 'var(--ink-soft)'}">${label}</a>`;
-  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kế hoạch</h1><p>Gõ tên + Enter để thêm. Bấm tên việc để mở chi tiết (việc con, ngày làm, người làm, tiền). Mọi thứ tự lưu.</p></div>
+  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kế hoạch</h1><p>Gõ tên + Enter để thêm. Sửa ngày, ghi chú, tiền ngay trên dòng — tự lưu, không cần mở riêng.</p></div>
     <div class="actions"><div class="seg">${segA(!gantt, '#/plan', 'Danh sách')}${segA(gantt, '#/plan/gantt', 'Timeline')}</div><button class="btn sm" id="addEvent">+ Sự kiện</button></div></div><div id="planBody"></div></section>`;
   document.getElementById('addEvent').onclick = () => { addingEvent = true; location.hash = '#/plan'; renderPlanList(); document.getElementById('newEvName')?.focus(); };
   if (gantt) renderGantt(); else renderPlanList();
@@ -350,14 +382,35 @@ function renderPlanList() {
     const sugg = suggestionChips(ev);
     return `<div class="event-block ${ev ? ev.kind : 'general'}">
       <div class="event-head">${head}<span class="spacer"></span>${money}<div class="mini-prog"><span>${p}%</span><div class="bar-track"><div class="bar-fill ${ev?.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div></div>${ev ? `<button class="btn icon-btn" data-ev-del="${ev.id}" title="Xoá sự kiện">✕</button>` : ''}</div>
-      ${tasks.length ? `<div class="task-row head"><span></span><span>Việc</span><span>Ngày làm</span><span>Tiến độ</span><span>Phụ trách</span><span></span></div>${rows}` : ''}
+      ${rows}
       <div class="add-task"><span>+</span><input data-add-for="${ev ? ev.id : ''}" placeholder="Thêm việc${ev ? ' cho ' + esc(ev.name) : ' chung'}… (Enter). Mẹo: @Nhà trai 15/3 để gắn người & hạn"></div>
       ${sugg}
     </div>`;
   }).join('');
   const newEv = addingEvent ? `<div class="event-block main"><div class="add-task"><span>+</span><input id="newEvName" placeholder="Tên sự kiện mới… (Enter)"></div></div>` : '';
-  document.getElementById('planBody').innerHTML = html + newEv;
+  document.getElementById('planBody').innerHTML = html + newEv + otherExpensesCardHTML();
   bindPlanList(document.getElementById('planBody'));
+  bindOtherExpenses(document.getElementById('planBody'));
+}
+// Chi phí không gắn việc nào (mua lặt vặt, chi phí chung...) — mục nhỏ, ít dùng, để cuối trang Kế hoạch
+function otherExpensesCardHTML() {
+  const today = todayISO();
+  const others = state.expenses.filter(e => !e.taskId);
+  const planned = sum(others, e => e.planned), paid = sum(others, expPaid);
+  const due = others.flatMap(e => (e.installments || []).filter(i => !i.paid && i.dueDate).map(i => ({ e, i, d: daysDiff(today, i.dueDate) }))).sort((a, b) => a.d - b.d);
+  const rows = others.map(e => {
+    const pd = expPaid(e), ins = (e.installments || []);
+    const pills = ins.length ? ins.map(i => `<span class="pill ${i.paid ? 'ok' : (i.dueDate && daysDiff(today, i.dueDate) <= 14 ? 'warn' : 'neutral')}">${esc(i.label)}${i.paid ? ' ✓' : i.dueDate ? ' · ' + fmtD(i.dueDate) : ''}</span>`).join(' ') : '<span class="pill neutral">Chưa có đợt</span>';
+    return `<div class="list-row clickable" data-exp="${e.id}"><div class="t"><div class="title">${esc(e.title)}</div><div class="meta">${esc(catLabel(e.categoryId))}${e.vendorId ? ' · ' + esc(catLabel(e.vendorId)) : ''}${e.eventId ? ' · ' + esc(evById(e.eventId)?.name || '') : ''} · ${pills}</div></div><div class="amt num">${fmtTr(pd)}<span class="faint">/${fmtTr(e.planned)}</span></div></div>`;
+  }).join('');
+  return `<div class="card" id="otherExpCard"><div class="card-head"><h3>Chi phí khác</h3><span class="small faint">không gắn việc nào — mua lặt vặt, chi phí chung</span><button class="btn sm" id="addOtherExp">+ Thêm</button></div>
+    <div class="card-body">${rows || '<div class="empty">Chưa có khoản nào. Dùng khi chi tiêu không thuộc việc cụ thể nào.</div>'}</div>
+    ${others.length ? `<div class="card-body pad" style="border-top:1px solid var(--border);display:flex;gap:18px;flex-wrap:wrap"><span class="small muted">Dự kiến <b class="num">${fmtMoney(planned)}</b></span><span class="small muted">Đã trả <b class="num">${fmtMoney(paid)}</b></span>${due.length ? `<span class="small ${due[0].d <= 14 ? 'warn' : 'muted'}">Sắp phải trả gần nhất: ${fmtMoney(due[0].i.amount)} (${due[0].d <= 0 ? 'quá hẹn' : due[0].d + ' ngày nữa'})</span>` : ''}</div>` : ''}
+  </div>`;
+}
+function bindOtherExpenses(root) {
+  const btn = root.querySelector('#addOtherExp'); if (btn) btn.onclick = () => expenseForm();
+  root.querySelectorAll('#otherExpCard [data-exp]').forEach(el => el.onclick = () => expenseForm(state.expenses.find(x => x.id === el.dataset.exp)));
 }
 function suggestionChips(ev) {
   const key = ev ? Object.keys(SUGGESTED).find(k => k.toLowerCase() === ev.name.toLowerCase()) : 'Chung';
@@ -369,45 +422,28 @@ function suggestionChips(ev) {
 }
 function taskRowHTML(t) {
   const p = t.progress || 0, st = taskStatus(t), level = Math.round(p / 25);
-  const subs = t.subtasks || [], sd = subs.filter(s => s.done).length;
   const steps = [0, 1, 2, 3, 4].map(i => `<button data-step="${i}" class="${p > 0 && i < level ? 'on' : ''} ${p >= 100 ? 'full' : ''}" title="${(i + 1) * 25 > 100 ? 100 : i === 0 ? 25 : (i + 1) * 25}%"></button>`).join('');
   const dl = taskDeadline(t);
   const rel = taskRelative(t) ? `<span class="pill neutral" title="Tự dịch theo ngày lễ">T-${t.daysBefore}</span>` : '';
-  const m = taskMoney(t);
-  const money = m && (m.planned || expPaid(m)) ? `<span class="small muted num">· ${fmtTr(expPaid(m))}/${fmtTr(m.planned)}</span>` : '';
-  const open = expandedTaskId === t.id;
-  return `<div class="task-row ${st === 'done' ? 'done' : ''} ${open ? 'open' : ''}" data-task="${t.id}">
-    <input type="checkbox" data-done ${p >= 100 ? 'checked' : ''} title="Đánh dấu xong">
-    <div><div class="title" data-toggle>${esc(t.title)} ${statusPill(t)} ${money}</div>${!open && subs.length ? `<div class="subs">${sd}/${subs.length} việc con · ${subs.map(s => (s.done ? '✓ ' : '') + esc(s.title)).join(' · ')}</div>` : ''}${!open && t.note ? `<div class="subs">${esc(t.note)}</div>` : ''}</div>
-    <div class="dates">${dl ? fmtD(dl, true) : '<span class="faint">chưa có ngày</span>'} ${rel}</div>
-    <div class="steps-wrap"><div class="steps">${steps}</div><span class="pctlbl">${p}%</span></div>
-    <div class="who">${t.assigneeId ? esc(catLabel(t.assigneeId)) : '<span class="faint">—</span>'}</div>
-    <button class="btn icon-btn" data-toggle title="${open ? 'Thu gọn' : 'Chi tiết'}">${open ? '▴' : '▾'}</button>
-  </div>${open ? taskDetailHTML(t) : ''}`;
-}
-function taskDetailHTML(t) {
-  const m = taskMoney(t) || { planned: '', installments: [], categoryId: null, vendorId: null };
+  const m = taskMoney(t) || { planned: '', actualPaid: '' };
   const ev = evById(t.eventId);
-  const subs = (t.subtasks || []).map(s => `<div class="sl" data-sub="${s.id}"><input type="checkbox" ${s.done ? 'checked' : ''} data-sub-done><input type="text" value="${esc(s.title)}" data-sub-title><button type="button" class="btn icon-btn" data-sub-rm>✕</button></div>`).join('');
-  const ins = (m.installments || []).map(i => `<div class="il" data-ins="${i.id}"><input type="text" value="${esc(i.label)}" data-ins-f="label" placeholder="Cọc"><input type="number" value="${esc(i.amount)}" data-ins-f="amount" min="0" placeholder="Số tiền"><input type="date" value="${esc(i.dueDate || '')}" data-ins-f="dueDate"><input type="checkbox" ${i.paid ? 'checked' : ''} data-ins-f="paid" title="Đã trả"><button type="button" class="btn icon-btn" data-ins-rm>✕</button></div>`).join('');
-  return `<div class="task-detail" data-detail="${t.id}">
-    <div class="form-grid">
-      <div class="field full"><label>Tên việc</label><input type="text" value="${esc(t.title)}" data-tf="title"></div>
-      <div class="field full"><label>Việc con</label><div class="sub-list">${subs}</div><div class="add-task" style="padding:4px 0 0"><span>+</span><input data-sub-add placeholder="Thêm việc con… (Enter)"></div></div>
-      <div class="field"><label>Phụ trách</label><select data-tf="assigneeId">${catOpts('assignee', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.assigneeId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
-      <div class="field"><label>Thuộc sự kiện</label><select data-tf="eventId">${evOpts('Việc chung').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.eventId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
-      <div class="field"><label>Ngày làm việc này ${ev?.date && !t.fixed ? '<span class="faint">(tự dịch theo ngày ' + esc(ev.name) + ')</span>' : ''}</label><input type="date" value="${esc(taskDeadline(t) || '')}" data-tf="deadline">${ev?.date ? `<label class="small muted" style="text-transform:none;letter-spacing:0;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" data-tf="fixed" ${t.fixed ? 'checked' : ''}> Giữ nguyên ngày này (không dịch theo lễ)</label>` : ''}</div>
-      <div class="field full"><label>Ghi chú</label><textarea data-tf="note" rows="2">${esc(t.note || '')}</textarea></div>
-      <div class="field full" style="border-top:1px dashed var(--border);padding-top:12px"><label>Tiền cho việc này (để trống nếu không tốn)</label>
-        <div class="form-grid" style="gap:8px">
-          <div class="field"><label>Dự kiến chi (₫)</label><input type="number" min="0" value="${esc(m.planned || '')}" data-mf="planned" placeholder="vd 120000000"></div>
-          <div class="field"><label>Hạng mục</label><select data-mf="categoryId">${catOpts('expenseCategory', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (m.categoryId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
-          <div class="field"><label>Nhà cung cấp</label><select data-mf="vendorId">${catOpts('vendor', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (m.vendorId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
-          <div class="field"><label>Đã trả</label><div class="num" style="padding:8px 0;font-weight:600">${fmtMoney(expPaid(m))}</div></div>
-          <div class="field full"><label>Đợt trả (tên · số tiền · hẹn trả · đã trả)</label><div class="inst-list">${ins}</div><button type="button" class="btn sm" data-ins-add style="margin-top:6px;align-self:flex-start">+ Đợt trả</button></div>
-        </div></div>
+  const fixedToggle = ev?.date ? `<label class="fixed-toggle" title="Tick để giữ nguyên ngày này, không tự dịch theo ngày ${esc(ev.name)}"><input type="checkbox" data-tf="fixed" ${t.fixed ? 'checked' : ''}> giữ ngày</label>` : '';
+  return `<div class="task-row ${st === 'done' ? 'done' : ''}" data-task="${t.id}">
+    <input type="checkbox" data-done ${p >= 100 ? 'checked' : ''} title="Đánh dấu xong">
+    <div class="t-main">
+      <input type="text" class="inline t-title" value="${esc(t.title)}" data-tf="title">
+      ${statusPill(t)}
+      <input type="date" class="inline t-date" value="${esc(dl || '')}" data-tf="deadline" title="Ngày làm việc này">
+      ${fixedToggle}${rel}
     </div>
-    <div style="display:flex;justify-content:space-between;margin-top:12px"><button type="button" class="btn ghost sm danger" data-task-del>Xoá việc</button><button type="button" class="btn sm" data-toggle>Thu gọn ▴</button></div>
+    <div class="steps-wrap"><div class="steps">${steps}</div><span class="pctlbl">${p}%</span></div>
+    <select class="inline t-who" data-tf="assigneeId" title="Phụ trách">${catOpts('assignee', '— phụ trách —').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.assigneeId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
+    <button class="btn icon-btn" data-task-del title="Xoá việc">✕</button>
+    <div class="t-sub">
+      <input type="text" class="inline t-note" placeholder="Ghi chú…" value="${esc(t.note || '')}" data-tf="note">
+      <span class="t-money"><label>Dự kiến</label><input type="number" min="0" class="inline t-money-in" placeholder="₫" value="${esc(m.planned || '')}" data-mf="planned"></span>
+      <span class="t-money"><label>Thực tế</label><input type="number" min="0" class="inline t-money-in" placeholder="₫" value="${esc(m.actualPaid || '')}" data-mf="actualPaid"></span>
+    </div>
   </div>`;
 }
 function parseQuickAdd(raw) {
@@ -420,7 +456,7 @@ function parseQuickAdd(raw) {
 }
 function addTask(evId, raw) {
   const { title, assigneeId, deadline } = parseQuickAdd(raw); if (!title) return null;
-  const t = { id: uid(), title, eventId: evId || null, assigneeId, deadlineDate: '', daysBefore: null, fixed: false, progress: 0, subtasks: [], note: '', order: state.tasks.length };
+  const t = { id: uid(), title, eventId: evId || null, assigneeId, deadlineDate: '', daysBefore: null, fixed: false, progress: 0, note: '', order: state.tasks.length };
   if (deadline) setTaskDeadline(t, deadline); else if (evById(evId)?.date) { t.daysBefore = 30; }
   state.tasks.push(t); return t;
 }
@@ -441,49 +477,27 @@ function bindPlanList(root) {
     rerender(); const again = view().querySelector(`[data-add-for="${evId || ''}"]`); if (again) again.focus();
   });
   root.querySelectorAll('[data-sugg]').forEach(c => c.onclick = () => { addTask(c.dataset.suggEv || null, c.dataset.sugg); rerender(); });
-  // dòng việc
+  // dòng việc — mọi ô sửa thẳng tại chỗ, tự lưu, không cần thu gọn/mở rộng
   root.querySelectorAll('.task-row[data-task]').forEach(row => {
     const t = state.tasks.find(x => x.id === row.dataset.task);
-    row.querySelectorAll('[data-toggle]').forEach(el => el.onclick = () => { expandedTaskId = expandedTaskId === t.id ? null : t.id; renderPlanList(); });
     row.querySelector('[data-done]').onchange = e => setProgress(t, e.target.checked ? 100 : 0);
     row.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const i = Number(b.dataset.step); const v = i === 0 ? 25 : Math.min(100, (i + 1) * 25); setProgress(t, t.progress === v && v === 25 ? 0 : v); });
-  });
-  // chi tiết việc
-  root.querySelectorAll('[data-detail]').forEach(d => {
-    const t = state.tasks.find(x => x.id === d.dataset.detail);
-    d.querySelectorAll('[data-toggle]').forEach(el => el.onclick = () => { expandedTaskId = null; renderPlanList(); });
-    d.querySelectorAll('[data-tf]').forEach(el => el.onchange = () => {
+    row.querySelectorAll('[data-tf]').forEach(el => el.onchange = () => {
       const f = el.dataset.tf, v = el.type === 'checkbox' ? el.checked : el.value;
       if (f === 'title') { if (v.trim()) { t.title = v.trim(); const m = taskMoney(t); if (m) m.title = t.title; } }
       else if (f === 'deadline') setTaskDeadline(t, v);
       else if (f === 'fixed') { t.fixed = v; setTaskDeadline(t, taskDeadline(t) || t.deadlineDate); }
-      else if (f === 'eventId') { const cur = taskDeadline(t); t.eventId = v || null; const m = taskMoney(t); if (m) m.eventId = t.eventId; setTaskDeadline(t, cur); }
-      else t[f] = v;
+      else t[f] = v || null;
       rerender();
     });
-    d.querySelector('[data-sub-add]').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { (t.subtasks = t.subtasks || []).push({ id: uid(), title: e.target.value.trim(), done: false }); syncProgressFromSubs(t); rerender(); view().querySelector(`[data-detail="${t.id}"] [data-sub-add]`)?.focus(); } };
-    d.querySelectorAll('[data-sub]').forEach(sl => {
-      const s = t.subtasks.find(x => x.id === sl.dataset.sub);
-      sl.querySelector('[data-sub-done]').onchange = e => { s.done = e.target.checked; syncProgressFromSubs(t); rerender(); };
-      sl.querySelector('[data-sub-title]').onchange = e => { s.title = e.target.value.trim() || s.title; save(); };
-      sl.querySelector('[data-sub-rm]').onclick = () => { t.subtasks = t.subtasks.filter(x => x !== s); syncProgressFromSubs(t); rerender(); };
-    });
-    d.querySelectorAll('[data-mf]').forEach(el => el.onchange = () => {
-      const m = ensureTaskMoney(t); const f = el.dataset.mf;
-      m[f] = f === 'planned' ? (Number(el.value) || 0) : (el.value || null);
+    row.querySelectorAll('[data-mf]').forEach(el => el.onchange = () => {
+      const m = ensureTaskMoney(t); m[el.dataset.mf] = Number(el.value) || 0;
       cleanupTaskMoney(t); rerender();
     });
-    d.querySelector('[data-ins-add]').onclick = () => { ensureTaskMoney(t).installments.push({ id: uid(), label: '', amount: 0, dueDate: '', paid: false }); rerender(); };
-    d.querySelectorAll('[data-ins]').forEach(il => {
-      const m = taskMoney(t); const i = m.installments.find(x => x.id === il.dataset.ins);
-      il.querySelectorAll('[data-ins-f]').forEach(el => el.onchange = () => { const f = el.dataset.insF; i[f] = f === 'paid' ? el.checked : f === 'amount' ? (Number(el.value) || 0) : el.value; if (f === 'paid' && i.paid) i.paidDate = todayISO(); rerender(); });
-      il.querySelector('[data-ins-rm]').onclick = () => { m.installments = m.installments.filter(x => x !== i); cleanupTaskMoney(t); rerender(); };
-    });
-    d.querySelector('[data-task-del]').onclick = () => { const m = taskMoney(t); if (m) state.expenses = state.expenses.filter(e => e !== m); expandedTaskId = null; removeWithUndo(state.tasks, t.id, t.title); if (m) toast(`Đã xoá "${t.title}" (kèm khoản chi)`, () => { state.tasks.push(t); state.expenses.push(m); }); };
+    row.querySelector('[data-task-del]').onclick = () => { const m = taskMoney(t); if (m) state.expenses = state.expenses.filter(e => e !== m); removeWithUndo(state.tasks, t.id, t.title); if (m) toast(`Đã xoá "${t.title}" (kèm khoản chi)`, () => { state.tasks.push(t); state.expenses.push(m); }); };
   });
 }
-function cleanupTaskMoney(t) { const m = taskMoney(t); if (m && !m.planned && !(m.installments || []).length) state.expenses = state.expenses.filter(e => e !== m); }
-function syncProgressFromSubs(t) { const s = t.subtasks || []; if (!s.length) return; const p = Math.round(s.filter(x => x.done).length / s.length * 4) * 25; t.progress = p; t.doneAt = p >= 100 ? (t.doneAt || todayISO()) : null; }
+function cleanupTaskMoney(t) { const m = taskMoney(t); if (m && !m.planned && !m.actualPaid && !(m.installments || []).length) state.expenses = state.expenses.filter(e => e !== m); }
 function setProgress(t, p) { t.progress = p; if (p >= 100) t.doneAt = t.doneAt || todayISO(); else t.doneAt = null; save(); render(); }
 
 function renderGantt() {
@@ -513,33 +527,8 @@ function renderGantt() {
   const genBlock = gen.length ? `<div class="g-row evt"><div class="g-label">Việc chung</div><div class="g-lane">${grid}${todayLine}</div></div>${rowsFor(gen)}` : '';
   document.getElementById('planBody').innerHTML = `<div class="gantt"><div class="gantt-inner"><div class="g-head"><div></div><div class="g-months">${monthHead}</div></div>${blocks}${genBlock}</div></div>
     <div class="legend"><span><i style="background:var(--accent)"></i> Đang làm</span><span><i style="background:var(--success)"></i> Xong</span><span><i style="background:var(--danger)"></i> Quá hạn</span><span><i style="background:var(--warning)"></i> Tuần này</span><span><i style="background:var(--accent);width:9px;transform:rotate(45deg)"></i> Mốc sự kiện</span><span><i style="background:var(--accent);width:2px;height:12px;opacity:.5"></i> Hôm nay</span></div>`;
-  view().querySelectorAll('.g-dot[data-task]').forEach(b => b.onclick = () => { expandedTaskId = b.dataset.task; location.hash = '#/plan'; });
+  view().querySelectorAll('.g-dot[data-task]').forEach(b => b.onclick = () => { location.hash = '#/plan'; });
   view().querySelectorAll('[data-ev]').forEach(h => h.onclick = () => { location.hash = '#/plan'; });
-}
-
-function renderExpenses() {
-  const today = todayISO();
-  const planned = sum(state.expenses, e => e.planned), paid = sum(state.expenses, expPaid);
-  const due = state.expenses.flatMap(e => (e.installments || []).filter(i => !i.paid && i.dueDate).map(i => ({ e, i, d: daysDiff(today, i.dueDate) }))).sort((a, b) => a.d - b.d);
-  const due14 = due.filter(x => x.d <= 14);
-  const byCat = {}; state.expenses.forEach(e => { const k = e.categoryId || '_'; (byCat[k] = byCat[k] || []).push(e); });
-  const catOrder = cats('expenseCategory').map(c => c.id).concat(['_']);
-  const rows = catOrder.filter(k => byCat[k]).map(k => byCat[k].map(e => {
-    const pd = expPaid(e), ins = (e.installments || []);
-    const pills = ins.length ? ins.map(i => `<span class="pill ${i.paid ? 'ok' : (i.dueDate && daysDiff(today, i.dueDate) <= 14 ? 'warn' : 'neutral')}">${esc(i.label)}${i.paid ? ' ✓' : i.dueDate ? ' · ' + fmtD(i.dueDate) : ''}</span>`).join(' ') : '<span class="pill neutral">Chưa có đợt</span>';
-    return `<tr class="clickable" data-exp="${e.id}" ${e.taskId ? `data-task-link="${e.taskId}"` : ''}><td>${esc(e.title)}${e.taskId ? ' <span class="pill neutral" title="Gắn với việc trong Kế hoạch">việc</span>' : ''}<div class="sub">${esc(catLabel(e.categoryId))}${e.eventId ? ' · ' + esc(evById(e.eventId)?.name || '') : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></td><td>${e.vendorId ? esc(catLabel(e.vendorId)) : '<span class="faint">—</span>'}</td><td>${pills}</td><td class="n">${(e.planned || 0).toLocaleString('vi-VN')}</td><td class="n">${pd.toLocaleString('vi-VN')}</td></tr>`;
-  }).join('')).join('');
-  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Chi phí</h1><p>Ngân sách ${fmtMoney(state.settings.totalBudget)} · mỗi khoản ghi rõ sản phẩm/dịch vụ, nhà cung cấp và các đợt trả.</p></div><div class="actions"><button class="btn primary sm" id="addExp">+ Thêm khoản chi</button></div></div>
-    <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
-      <div class="stat-card"><div class="k">Dự kiến</div><div class="v num">${fmtMoney(planned)}</div><div class="d">${state.expenses.length} khoản · ngân sách ${fmtTr(state.settings.totalBudget)}${planned > state.settings.totalBudget ? ' — <b>vượt</b>' : ''}</div></div>
-      <div class="stat-card"><div class="k">Đã trả</div><div class="v num accent">${fmtMoney(paid)}</div><div class="d">${planned ? Math.round(paid / planned * 100) : 0}% dự kiến · còn ${fmtTr(state.settings.totalBudget - paid)} ngân sách</div></div>
-      <div class="stat-card"><div class="k">Sắp phải trả (14 ngày)</div><div class="v num ${due14.length ? 'warn' : ''}">${fmtMoney(sum(due14, x => x.i.amount))}</div><div class="d">${due14.length ? `${due14.length} đợt — gần nhất ${due14[0].d <= 0 ? 'hôm nay / quá hẹn' : due14[0].d + ' ngày nữa'}` : 'không có'}</div></div>
-    </div>
-    ${due.length ? `<div class="card"><div class="card-head"><h3>Lịch trả tiếp theo</h3></div><div class="card-body">${due.slice(0, 6).map(x => `<div class="list-row clickable" data-exp="${x.e.id}"><div class="t"><div class="title">${esc(x.e.title)} — ${esc(x.i.label)}</div><div class="meta">${x.e.vendorId ? esc(catLabel(x.e.vendorId)) + ' · ' : ''}${fmtD(x.i.dueDate, true)} · ${x.d < 0 ? `<span class="pill danger">quá hẹn ${-x.d} ngày</span>` : x.d === 0 ? '<span class="pill warn">hôm nay</span>' : x.d + ' ngày nữa'}</div></div><div class="amt">${fmtMoney(x.i.amount)}</div><button class="btn sm" data-pay="${x.e.id}:${x.i.id}">Đã trả</button></div>`).join('')}</div></div>` : ''}
-    <div class="table-wrap"><table class="tbl"><thead><tr><th>Sản phẩm / dịch vụ</th><th>Nhà cung cấp</th><th>Đợt trả</th><th class="n">Dự kiến</th><th class="n">Đã trả</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">Chưa có khoản chi. Bấm "+ Thêm khoản chi".</td></tr>'}</tbody>${rows ? `<tfoot><tr><td>Tổng</td><td></td><td></td><td class="n">${planned.toLocaleString('vi-VN')}</td><td class="n">${paid.toLocaleString('vi-VN')}</td></tr></tfoot>` : ''}</table></div></section>`;
-  document.getElementById('addExp').onclick = () => expenseForm();
-  view().querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('[data-pay]')) return; if (el.dataset.taskLink) { expandedTaskId = el.dataset.taskLink; location.hash = '#/plan'; return; } expenseForm(state.expenses.find(x => x.id === el.dataset.exp)); }));
-  view().querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { const [eid, iid] = b.dataset.pay.split(':'); const i = state.expenses.find(x => x.id === eid)?.installments.find(x => x.id === iid); if (i) { i.paid = true; i.paidDate = todayISO(); save(); render(); toast('Đã ghi nhận đã trả'); } });
 }
 
 let guestFilter = { q: '', owner: '', group: '', only: '', ev: '' };
@@ -722,7 +711,7 @@ function render() {
   const [tab, sub] = hash.split('/');
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   renderTopbar();
-  ({ overview: () => renderOverview(sub), plan: () => renderPlan(sub), expenses: renderExpenses, guests: renderGuests, settings: renderSettings }[tab] || (() => renderOverview()))();
+  ({ overview: () => renderOverview(sub), plan: () => renderPlan(sub), guests: renderGuests, settings: renderSettings }[tab] || (() => renderOverview()))();
   closeNav();
 }
 const sidebar = document.getElementById('sidebar'), scrim = document.getElementById('scrim');
@@ -730,7 +719,7 @@ function closeNav() { sidebar.classList.remove('open'); scrim.hidden = true; }
 document.getElementById('openNav').onclick = () => { sidebar.classList.add('open'); scrim.hidden = false; };
 scrim.onclick = closeNav;
 window.addEventListener('hashchange', () => { document.getElementById('view').scrollTop = 0; render(); });
-document.getElementById('quickAdd').onclick = () => { const tab = location.hash.split('/')[1]; if (tab === 'expenses') expenseForm(); else if (tab === 'guests') guestForm(); else { location.hash = '#/plan'; setTimeout(() => view().querySelector('[data-add-for]')?.focus(), 50); } };
+document.getElementById('quickAdd').onclick = () => { const tab = location.hash.split('/')[1]; if (tab === 'guests') guestForm(); else { location.hash = '#/plan'; setTimeout(() => view().querySelector('[data-add-for]')?.focus(), 50); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('modalRoot').innerHTML = ''; });
 
 // ---------- Boot ----------
