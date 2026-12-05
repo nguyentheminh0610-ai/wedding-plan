@@ -165,6 +165,17 @@ a{color:var(--accent);}
 .add-task input{flex:1;border:none;border-bottom:1px dashed var(--border-strong);background:none;padding:6px 2px;font-size:.84rem;color:var(--ink);outline:none;}
 .add-task input:focus{border-bottom-color:var(--accent);}
 
+.event-head input.inline{border:1px solid transparent;border-radius:6px;padding:4px 6px;background:none;font-size:.8rem;color:var(--ink-soft);outline:none;}
+.event-head input.inline:hover,.event-head input.inline:focus{border-color:var(--border-strong);background:var(--bg);color:var(--ink);}
+.clickable-pill{cursor:pointer;}
+.task-row.open{background:var(--bg-sunken);border-bottom:none;}
+.task-detail{padding:12px 16px 16px 48px;border-bottom:1px solid var(--border);background:var(--bg-sunken);}
+.task-detail .field input,.task-detail .field select,.task-detail .field textarea{background:var(--bg-elevated);}
+.task-detail .sub-list .sl input[type="text"]{border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;background:var(--bg-elevated);font-size:.84rem;}
+.task-detail .inst-list .il input{border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;background:var(--bg-elevated);font-size:.8rem;min-width:0;}
+.task-detail .add-task input{background:var(--bg-elevated);border:1px solid var(--border-strong);border-radius:6px;padding:5px 8px;}
+@media (max-width:860px){ .task-detail{padding-left:16px;} }
+
 /* gantt */
 .gantt{background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-l);box-shadow:var(--shadow);overflow-x:auto;}
 .gantt-inner{min-width:860px;}

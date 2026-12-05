@@ -94,10 +94,24 @@ const catLabel = id => catById(id)?.label || '—';
 const evById = id => state.events.find(e => e.id === id);
 const sortedEvents = () => [...state.events].sort(byOrder);
 
+// Hạn: việc thuộc sự kiện có ngày và không "giữ nguyên ngày" → tự dịch theo ngày lễ (lưu daysBefore).
+function taskRelative(t) { const ev = evById(t.eventId); return !!(ev?.date) && !t.fixed && t.daysBefore != null; }
 function taskDeadline(t) {
-  if (t.deadlineMode === 'relative') { const ev = evById(t.eventId); return ev?.date ? addDays(ev.date, -(Number(t.daysBefore) || 0)) : null; }
+  if (taskRelative(t)) return addDays(evById(t.eventId).date, -(Number(t.daysBefore) || 0));
   return t.deadlineDate || null;
 }
+function setTaskDeadline(t, iso) {
+  t.deadlineDate = iso || '';
+  const ev = evById(t.eventId);
+  if (iso && ev?.date && !t.fixed) t.daysBefore = daysDiff(iso, ev.date); else t.daysBefore = null;
+}
+function taskMoney(t) { return state.expenses.find(e => e.taskId === t.id); }
+function ensureTaskMoney(t) {
+  let e = taskMoney(t);
+  if (!e) { e = { id: uid(), taskId: t.id, title: t.title, categoryId: null, vendorId: null, eventId: t.eventId || null, planned: 0, installments: [], note: '' }; state.expenses.push(e); }
+  return e;
+}
+function eventMoney(evId) { const es = state.expenses.filter(e => (e.eventId || null) === evId); return { planned: sum(es, e => e.planned), paid: sum(es, expPaid) }; }
 function taskStart(t) { if (t.startDate) return t.startDate; const d = taskDeadline(t); return d ? addDays(d, -7) : null; }
 function taskStatus(t) {
   const today = todayISO(), dl = taskDeadline(t), st = taskStart(t);
@@ -163,64 +177,6 @@ const catOpts = (g, none) => (none ? [['', none]] : []).concat(cats(g).map(c => 
 const evOpts = none => (none ? [['', none]] : []).concat(sortedEvents().map(e => [e.id, e.name]));
 
 // ---------- Forms ----------
-function eventForm(ev) {
-  const isNew = !ev; ev = ev || { kind: 'main' };
-  openModal(isNew ? 'Thêm sự kiện' : 'Sửa sự kiện', `<div class="form-grid">
-    ${F.text('name', 'Tên sự kiện', ev.name, 'vd Lễ lại mặt', 'full')}
-    ${F.date('date', 'Ngày (dương lịch)', ev.date)} ${F.time('time', 'Giờ', ev.time)}
-    ${F.text('location', 'Địa điểm', ev.location, '', 'full')}
-    ${F.select('kind', 'Loại', [['main', 'Lễ chính'], ['sub', 'Sự kiện phụ']], ev.kind)}
-    ${F.text('lunar', 'Ngày âm (ghi nhớ)', ev.lunar, 'vd 12/3 âm')}
-    ${F.area('note', 'Ghi chú', ev.note)}
-  </div>`, {
-    onSubmit: fd => {
-      const name = fd.get('name').trim(); if (!name) return false;
-      const data = { name, date: fd.get('date'), time: fd.get('time'), location: fd.get('location').trim(), kind: fd.get('kind'), lunar: fd.get('lunar').trim(), note: fd.get('note').trim() };
-      if (isNew) state.events.push({ id: uid(), order: state.events.length, ...data }); else Object.assign(ev, data);
-    },
-    onDelete: isNew ? null : () => {
-      if (state.tasks.some(t => t.eventId === ev.id) && !confirm('Sự kiện này có việc bên dưới. Việc sẽ chuyển sang "Việc chung". Xoá?')) return;
-      state.tasks.forEach(t => { if (t.eventId === ev.id) t.eventId = null; });
-      state.guests.forEach(g => { g.eventIds = (g.eventIds || []).filter(x => x !== ev.id); });
-      removeWithUndo(state.events, ev.id, ev.name);
-    },
-  });
-}
-
-function taskForm(t, defaults = {}) {
-  const isNew = !t; t = t || { progress: 0, deadlineMode: 'fixed', subtasks: [], ...defaults };
-  const subs = (t.subtasks || []).map(s => subRow(s)).join('');
-  openModal(isNew ? 'Thêm việc' : 'Sửa việc', `<div class="form-grid">
-    ${F.text('title', 'Việc', t.title, 'vd Đặt đội bê tráp', 'full')}
-    ${F.select('eventId', 'Thuộc sự kiện', evOpts('Việc chung'), t.eventId || '')}
-    ${F.select('assigneeId', 'Phụ trách', catOpts('assignee', '—'), t.assigneeId || '')}
-    ${F.date('startDate', 'Ngày bắt đầu (trống = hạn − 7 ngày)', t.startDate)}
-    <div class="field"><label>Hạn</label>
-      <div class="check-row" style="margin-bottom:6px"><label><input type="radio" name="deadlineMode" value="fixed" ${t.deadlineMode !== 'relative' ? 'checked' : ''}> Ngày cố định</label><label><input type="radio" name="deadlineMode" value="relative" ${t.deadlineMode === 'relative' ? 'checked' : ''}> Trước sự kiện</label></div>
-      <input type="date" name="deadlineDate" value="${esc(t.deadlineDate || '')}" id="dlFixed">
-      <div id="dlRel" style="display:flex;gap:6px;align-items:center"><input type="number" name="daysBefore" value="${esc(t.daysBefore ?? 30)}" min="0" style="width:90px"><span class="small muted">ngày trước sự kiện</span></div>
-    </div>
-    ${F.select('progress', 'Tiến độ', [[0, '0%'], [25, '25%'], [50, '50%'], [75, '75%'], [100, '100% — xong']].map(x => [String(x[0]), x[1]]), String(t.progress || 0))}
-    <div class="field full"><label>Việc con</label><div class="sub-list" id="subList">${subs}</div><button type="button" class="btn sm" id="addSub" style="margin-top:6px;align-self:flex-start">+ Việc con</button></div>
-    ${F.area('note', 'Ghi chú', t.note)}
-  </div>`, {
-    onSubmit: (fd, form) => {
-      const title = fd.get('title').trim(); if (!title) return false;
-      const subtasks = [...form.querySelectorAll('#subList .sl')].map(r => ({ id: r.dataset.id || uid(), title: r.querySelector('input[type=text]').value.trim(), done: r.querySelector('input[type=checkbox]').checked })).filter(s => s.title);
-      const data = { title, eventId: fd.get('eventId') || null, assigneeId: fd.get('assigneeId') || null, startDate: fd.get('startDate') || '', deadlineMode: fd.get('deadlineMode'), deadlineDate: fd.get('deadlineDate') || '', daysBefore: Number(fd.get('daysBefore')) || 0, progress: Number(fd.get('progress')), subtasks, note: fd.get('note').trim() };
-      if (data.progress >= 100 && !t.doneAt) data.doneAt = todayISO(); if (data.progress < 100) data.doneAt = null;
-      if (isNew) state.tasks.push({ id: uid(), order: state.tasks.length, ...data }); else Object.assign(t, data);
-    },
-    onDelete: isNew ? null : () => removeWithUndo(state.tasks, t.id, t.title),
-  });
-  const form = document.getElementById('modalForm');
-  const syncMode = () => { const rel = form.deadlineMode.value === 'relative'; form.querySelector('#dlFixed').style.display = rel ? 'none' : ''; form.querySelector('#dlRel').style.display = rel ? '' : 'none'; };
-  form.querySelectorAll('[name=deadlineMode]').forEach(r => r.onchange = syncMode); syncMode();
-  form.querySelector('#addSub').onclick = () => { form.querySelector('#subList').insertAdjacentHTML('beforeend', subRow({ id: uid(), title: '', done: false })); form.querySelector('#subList .sl:last-child input[type=text]').focus(); };
-  form.querySelector('#subList').addEventListener('click', e => { if (e.target.dataset.rm) e.target.closest('.sl').remove(); });
-}
-const subRow = s => `<div class="sl" data-id="${s.id}"><input type="checkbox" ${s.done ? 'checked' : ''}><input type="text" value="${esc(s.title)}" placeholder="Việc con"><button type="button" class="btn icon-btn" data-rm="1">✕</button></div>`;
-
 function expenseForm(x, defaults = {}) {
   const isNew = !x; x = x || { installments: [], ...defaults };
   const ins = (x.installments || []).map(i => instRow(i)).join('');
@@ -334,6 +290,7 @@ function renderOverview(mode) {
 
   const evRows = sortedEvents().map(e => { const n = tasks.filter(t => t.eventId === e.id).length, p = eventProgress(e.id); return `<div class="prog-row"><div class="name">${esc(e.name)}<span class="sub">${e.date ? fmtD(e.date, true) : 'chưa đặt ngày'} · ${n} việc</span></div><div class="track"><div class="bar-track"><div class="bar-fill ${e.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div></div><div class="pct">${p}%</div></div>`; });
   const gen = tasks.filter(t => !t.eventId); if (gen.length) { const p = eventProgress(null); evRows.push(`<div class="prog-row"><div class="name">Việc chung<span class="sub">${gen.length} việc</span></div><div class="track"><div class="bar-track"><div class="bar-fill ok" style="width:${p}%"></div></div></div><div class="pct">${p}%</div></div>`); }
+  const evMoneyRows = sortedEvents().map(e => { const m = eventMoney(e.id); if (!m.planned && !m.paid) return ''; return `<div class="prog-row"><div class="name">${esc(e.name)}</div><div class="track"><div class="bar-track"><div class="bar-fill ${m.planned && m.paid >= m.planned ? 'ok' : ''}" style="width:${m.planned ? Math.min(100, m.paid / m.planned * 100) : 0}%"></div></div></div><div class="pct num">${fmtTr(m.paid)}/${fmtTr(m.planned)}</div></div>`; }).join('');
   const catRows = cats('expenseCategory').map(c => { const es = state.expenses.filter(e => e.categoryId === c.id); if (!es.length) return ''; const pl = sum(es, e => e.planned), pd = sum(es, expPaid); return `<div class="prog-row"><div class="name">${esc(c.label)}</div><div class="track"><div class="bar-track"><div class="bar-fill ${pl && pd >= pl ? 'ok' : ''}" style="width:${pl ? Math.min(100, pd / pl * 100) : 0}%"></div></div></div><div class="pct num">${fmtTr(pd)}/${fmtTr(pl)}</div></div>`; }).join('');
 
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Tổng quan</h1><p>Tiến độ việc, ngân sách và khách mời — gộp từ mọi sự kiện.</p></div><div class="actions">${seg}</div></div>
@@ -353,7 +310,7 @@ function renderOverview(mode) {
           <div class="card-body pad"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px"><span class="small muted">Đã trả / ngân sách</span><span class="num" style="font-family:var(--font-display);font-size:1.3rem;font-weight:600"><span style="color:var(--accent)">${fmtTr(paid)}</span><span class="faint"> / ${fmtTr(budget)}</span></span></div>
           <div class="bar-track" style="height:10px"><div class="bar-fill ${paid > budget ? 'warn' : ''}" style="width:${budget ? Math.min(100, paid / budget * 100) : 0}%"></div></div>
           <div class="small faint" style="margin-top:6px">Dự kiến đã lên ${fmtTr(planned)} · còn ${fmtTr(budget - paid)}${dueSoon.length ? ` · sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày` : ''}</div></div>
-          ${catRows ? `<div class="card-body" style="border-top:1px solid var(--border)">${catRows}</div>` : ''}
+          ${evMoneyRows ? `<div class="section-title" style="padding:0 18px;margin:10px 0 0">Theo sự kiện</div><div class="card-body">${evMoneyRows}</div>` : ''}${catRows ? `<div class="section-title" style="padding:0 18px;margin:6px 0 0">Theo hạng mục</div><div class="card-body">${catRows}</div>` : ''}
         </div>
         <div class="card"><div class="card-head"><h3>Khách mời</h3><a class="btn ghost sm" href="#/guests">Mở Khách mời</a></div>
           <div class="card-body pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
@@ -366,18 +323,16 @@ function renderOverview(mode) {
       </div>
     </div></section>`;
   view().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderOverview(b.dataset.mode));
-  view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => taskForm(state.tasks.find(t => t.id === el.dataset.task)));
+  view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => { expandedTaskId = el.dataset.task; location.hash = '#/plan'; });
 }
 
+let expandedTaskId = null, addingEvent = false;
 function renderPlan(sub) {
   const gantt = sub === 'gantt';
-  const head = `<div class="panel-head"><div><h1>Kế hoạch</h1><p>Mỗi sự kiện một khối, việc nằm bên dưới. Bấm ô tiến độ để chọn 0 / 25 / 50 / 75 / 100%.</p></div>
-    <div class="actions"><div class="seg"><a class="${!gantt ? 'on' : ''}" href="#/plan" style="text-decoration:none;padding:6px 14px;font-size:.78rem;font-weight:600;color:${!gantt ? 'var(--accent-ink)' : 'var(--ink-soft)'}">Danh sách</a><a class="${gantt ? 'on' : ''}" href="#/plan/gantt" style="text-decoration:none;padding:6px 14px;font-size:.78rem;font-weight:600;color:${gantt ? 'var(--accent-ink)' : 'var(--ink-soft)'}">Timeline</a></div>
-    <button class="btn sm" id="addEvent">+ Sự kiện</button><button class="btn sm" id="suggest">Việc gợi ý</button><button class="btn primary sm" id="addTask">+ Việc</button></div></div>`;
-  view().innerHTML = `<section class="panel">${head}<div id="planBody"></div></section>`;
-  document.getElementById('addEvent').onclick = () => eventForm();
-  document.getElementById('addTask').onclick = () => taskForm();
-  document.getElementById('suggest').onclick = suggestModal;
+  const segA = (on, href, label) => `<a class="${on ? 'on' : ''}" href="${href}" style="text-decoration:none;padding:6px 14px;font-size:.78rem;font-weight:600;color:${on ? 'var(--accent-ink)' : 'var(--ink-soft)'}">${label}</a>`;
+  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kế hoạch</h1><p>Gõ tên + Enter để thêm. Bấm tên việc để mở chi tiết (việc con, hạn, người làm, tiền). Mọi thứ tự lưu.</p></div>
+    <div class="actions"><div class="seg">${segA(!gantt, '#/plan', 'Danh sách')}${segA(gantt, '#/plan/gantt', 'Timeline')}</div><button class="btn sm" id="addEvent">+ Sự kiện</button></div></div><div id="planBody"></div></section>`;
+  document.getElementById('addEvent').onclick = () => { addingEvent = true; location.hash = '#/plan'; renderPlanList(); document.getElementById('newEvName')?.focus(); };
   if (gantt) renderGantt(); else renderPlanList();
 }
 
@@ -385,47 +340,153 @@ function renderPlanList() {
   const blocks = [...sortedEvents().map(e => ({ ev: e, tasks: state.tasks.filter(t => t.eventId === e.id) })), { ev: null, tasks: state.tasks.filter(t => !t.eventId) }];
   const html = blocks.map(({ ev, tasks }) => {
     const p = ev ? eventProgress(ev.id) : eventProgress(null);
+    const m = eventMoney(ev ? ev.id : null);
     const rows = tasks.sort(byOrder).map(t => taskRowHTML(t)).join('');
-    const headInfo = ev ? `<span class="date">${ev.date ? fmtD(ev.date, true) + (ev.time ? ' · ' + ev.time : '') : 'chưa đặt ngày'}${ev.location ? ' · ' + esc(ev.location) : ''}</span><span class="pill ${ev.kind === 'main' ? 'accent' : 'gold'}">${ev.kind === 'main' ? 'Lễ chính' : 'Sự kiện phụ'}</span>` : `<span class="date">Không thuộc sự kiện nào</span>`;
+    const head = ev ? `<h2 data-ev-name="${ev.id}" title="Bấm để đổi tên">${esc(ev.name)}</h2>
+        <input type="date" class="inline" data-ev-date="${ev.id}" value="${esc(ev.date || '')}" title="Ngày">
+        <input type="time" class="inline" data-ev-time="${ev.id}" value="${esc(ev.time || '')}" title="Giờ" style="width:92px">
+        <input type="text" class="inline" data-ev-loc="${ev.id}" value="${esc(ev.location || '')}" placeholder="Địa điểm" style="min-width:150px">
+        <span class="pill ${ev.kind === 'main' ? 'accent' : 'gold'} clickable-pill" data-ev-kind="${ev.id}" title="Bấm để đổi">${ev.kind === 'main' ? 'Lễ chính' : 'Sự kiện phụ'}</span>`
+      : `<h2>Việc chung</h2><span class="date">Không thuộc sự kiện nào</span>`;
+    const money = m.planned || m.paid ? `<span class="small muted num">${fmtTr(m.paid)} / ${fmtTr(m.planned)}</span>` : '';
+    const sugg = suggestionChips(ev);
     return `<div class="event-block ${ev ? ev.kind : 'general'}">
-      <div class="event-head"><h2 ${ev ? `data-ev="${ev.id}"` : ''}>${esc(ev ? ev.name : 'Việc chung')}</h2>${headInfo}<span class="spacer"></span><div class="mini-prog"><span>${p}%</span><div class="bar-track"><div class="bar-fill ${ev?.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div></div></div>
+      <div class="event-head">${head}<span class="spacer"></span>${money}<div class="mini-prog"><span>${p}%</span><div class="bar-track"><div class="bar-fill ${ev?.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div></div>${ev ? `<button class="btn icon-btn" data-ev-del="${ev.id}" title="Xoá sự kiện">✕</button>` : ''}</div>
       ${tasks.length ? `<div class="task-row head"><span></span><span>Việc</span><span>Bắt đầu → Hạn</span><span>Tiến độ</span><span>Phụ trách</span><span></span></div>${rows}` : ''}
-      <div class="add-task"><span>+</span><input data-add-for="${ev ? ev.id : ''}" placeholder="Thêm việc${ev ? ' cho ' + esc(ev.name) : ' chung'}… (Enter)"></div>
+      <div class="add-task"><span>+</span><input data-add-for="${ev ? ev.id : ''}" placeholder="Thêm việc${ev ? ' cho ' + esc(ev.name) : ' chung'}… (Enter). Mẹo: @Nhà trai 15/3 để gắn người & hạn"></div>
+      ${sugg}
     </div>`;
   }).join('');
-  document.getElementById('planBody').innerHTML = html;
+  const newEv = addingEvent ? `<div class="event-block main"><div class="add-task"><span>+</span><input id="newEvName" placeholder="Tên sự kiện mới… (Enter)"></div></div>` : '';
+  document.getElementById('planBody').innerHTML = html + newEv;
   bindPlanList(document.getElementById('planBody'));
+}
+function suggestionChips(ev) {
+  const key = ev ? Object.keys(SUGGESTED).find(k => k.toLowerCase() === ev.name.toLowerCase()) : 'Chung';
+  if (!key) return '';
+  const existing = new Set(state.tasks.map(t => t.title.toLowerCase()));
+  const items = SUGGESTED[key].filter(x => !existing.has(x.toLowerCase())).slice(0, 5);
+  if (!items.length) return '';
+  return `<div class="chips" style="padding:0 16px 12px"><span class="small faint" style="align-self:center">Gợi ý:</span>${items.map(x => `<span class="chip" data-sugg="${esc(x)}" data-sugg-ev="${ev ? ev.id : ''}">+ ${esc(x)}</span>`).join('')}</div>`;
 }
 function taskRowHTML(t) {
   const p = t.progress || 0, st = taskStatus(t), level = Math.round(p / 25);
   const subs = t.subtasks || [], sd = subs.filter(s => s.done).length;
-  const steps = [0, 1, 2, 3, 4].map(i => `<button data-step="${i}" class="${p > 0 && i < level ? 'on' : ''} ${p >= 100 ? 'full' : ''}" title="${i * 25}%"></button>`).join('');
+  const steps = [0, 1, 2, 3, 4].map(i => `<button data-step="${i}" class="${p > 0 && i < level ? 'on' : ''} ${p >= 100 ? 'full' : ''}" title="${(i + 1) * 25 > 100 ? 100 : i === 0 ? 25 : (i + 1) * 25}%"></button>`).join('');
   const dl = taskDeadline(t), stD = taskStart(t);
-  const rel = t.deadlineMode === 'relative' ? `<span class="pill neutral">T-${t.daysBefore}</span>` : '';
-  return `<div class="task-row ${st === 'done' ? 'done' : ''}" data-task="${t.id}">
+  const rel = taskRelative(t) ? `<span class="pill neutral" title="Tự dịch theo ngày lễ">T-${t.daysBefore}</span>` : '';
+  const m = taskMoney(t);
+  const money = m && (m.planned || expPaid(m)) ? `<span class="small muted num">· ${fmtTr(expPaid(m))}/${fmtTr(m.planned)}</span>` : '';
+  const open = expandedTaskId === t.id;
+  return `<div class="task-row ${st === 'done' ? 'done' : ''} ${open ? 'open' : ''}" data-task="${t.id}">
     <input type="checkbox" data-done ${p >= 100 ? 'checked' : ''} title="Đánh dấu xong">
-    <div><div class="title" data-edit>${esc(t.title)} ${statusPill(t)}</div>${subs.length ? `<div class="subs">${sd}/${subs.length} việc con: ${subs.map(s => (s.done ? '✓ ' : '') + esc(s.title)).join(' · ')}</div>` : ''}${t.note ? `<div class="subs">${esc(t.note)}</div>` : ''}</div>
+    <div><div class="title" data-toggle>${esc(t.title)} ${statusPill(t)} ${money}</div>${!open && subs.length ? `<div class="subs">${sd}/${subs.length} việc con · ${subs.map(s => (s.done ? '✓ ' : '') + esc(s.title)).join(' · ')}</div>` : ''}${!open && t.note ? `<div class="subs">${esc(t.note)}</div>` : ''}</div>
     <div class="dates">${stD ? fmtD(stD) : '—'} → ${dl ? fmtD(dl) : '—'} ${rel}</div>
     <div class="steps-wrap"><div class="steps">${steps}</div><span class="pctlbl">${p}%</span></div>
     <div class="who">${t.assigneeId ? esc(catLabel(t.assigneeId)) : '<span class="faint">—</span>'}</div>
-    <button class="btn icon-btn" data-edit title="Sửa">✎</button>
+    <button class="btn icon-btn" data-toggle title="${open ? 'Thu gọn' : 'Chi tiết'}">${open ? '▴' : '▾'}</button>
+  </div>${open ? taskDetailHTML(t) : ''}`;
+}
+function taskDetailHTML(t) {
+  const m = taskMoney(t) || { planned: '', installments: [], categoryId: null, vendorId: null };
+  const ev = evById(t.eventId);
+  const subs = (t.subtasks || []).map(s => `<div class="sl" data-sub="${s.id}"><input type="checkbox" ${s.done ? 'checked' : ''} data-sub-done><input type="text" value="${esc(s.title)}" data-sub-title><button type="button" class="btn icon-btn" data-sub-rm>✕</button></div>`).join('');
+  const ins = (m.installments || []).map(i => `<div class="il" data-ins="${i.id}"><input type="text" value="${esc(i.label)}" data-ins-f="label" placeholder="Cọc"><input type="number" value="${esc(i.amount)}" data-ins-f="amount" min="0" placeholder="Số tiền"><input type="date" value="${esc(i.dueDate || '')}" data-ins-f="dueDate"><input type="checkbox" ${i.paid ? 'checked' : ''} data-ins-f="paid" title="Đã trả"><button type="button" class="btn icon-btn" data-ins-rm>✕</button></div>`).join('');
+  return `<div class="task-detail" data-detail="${t.id}">
+    <div class="form-grid">
+      <div class="field full"><label>Tên việc</label><input type="text" value="${esc(t.title)}" data-tf="title"></div>
+      <div class="field full"><label>Việc con</label><div class="sub-list">${subs}</div><div class="add-task" style="padding:4px 0 0"><span>+</span><input data-sub-add placeholder="Thêm việc con… (Enter)"></div></div>
+      <div class="field"><label>Phụ trách</label><select data-tf="assigneeId">${catOpts('assignee', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.assigneeId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
+      <div class="field"><label>Thuộc sự kiện</label><select data-tf="eventId">${evOpts('Việc chung').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.eventId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
+      <div class="field"><label>Bắt đầu (trống = hạn − 7 ngày)</label><input type="date" value="${esc(t.startDate || '')}" data-tf="startDate"></div>
+      <div class="field"><label>Hạn ${ev?.date && !t.fixed ? '<span class="faint">(tự dịch theo ngày ' + esc(ev.name) + ')</span>' : ''}</label><input type="date" value="${esc(taskDeadline(t) || '')}" data-tf="deadline">${ev?.date ? `<label class="small muted" style="text-transform:none;letter-spacing:0;display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" data-tf="fixed" ${t.fixed ? 'checked' : ''}> Giữ nguyên ngày này (không dịch theo lễ)</label>` : ''}</div>
+      <div class="field full"><label>Ghi chú</label><textarea data-tf="note" rows="2">${esc(t.note || '')}</textarea></div>
+      <div class="field full" style="border-top:1px dashed var(--border);padding-top:12px"><label>Tiền cho việc này (để trống nếu không tốn)</label>
+        <div class="form-grid" style="gap:8px">
+          <div class="field"><label>Dự kiến chi (₫)</label><input type="number" min="0" value="${esc(m.planned || '')}" data-mf="planned" placeholder="vd 120000000"></div>
+          <div class="field"><label>Hạng mục</label><select data-mf="categoryId">${catOpts('expenseCategory', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (m.categoryId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
+          <div class="field"><label>Nhà cung cấp</label><select data-mf="vendorId">${catOpts('vendor', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (m.vendorId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>
+          <div class="field"><label>Đã trả</label><div class="num" style="padding:8px 0;font-weight:600">${fmtMoney(expPaid(m))}</div></div>
+          <div class="field full"><label>Đợt trả (tên · số tiền · hẹn trả · đã trả)</label><div class="inst-list">${ins}</div><button type="button" class="btn sm" data-ins-add style="margin-top:6px;align-self:flex-start">+ Đợt trả</button></div>
+        </div></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:12px"><button type="button" class="btn ghost sm danger" data-task-del>Xoá việc</button><button type="button" class="btn sm" data-toggle>Thu gọn ▴</button></div>
   </div>`;
 }
+function parseQuickAdd(raw) {
+  let title = raw.trim(), assigneeId = null, deadline = null;
+  const dm = title.match(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*$/);
+  if (dm) { let y = dm[3] ? Number(dm[3]) : null; if (y && y < 100) y += 2000; const now = new Date(); if (!y) { y = now.getFullYear(); const cand = new Date(y, Number(dm[2]) - 1, Number(dm[1])); if (cand < now) y++; } deadline = `${y}-${String(dm[2]).padStart(2, '0')}-${String(dm[1]).padStart(2, '0')}`; title = title.slice(0, dm.index).trim(); }
+  const am = title.match(/@([^@]+?)\s*$/);
+  if (am) { const q = am[1].trim().toLowerCase(); const c = cats('assignee').find(c => c.label.toLowerCase().startsWith(q)); if (c) { assigneeId = c.id; title = title.slice(0, am.index).trim(); } }
+  return { title, assigneeId, deadline };
+}
+function addTask(evId, raw) {
+  const { title, assigneeId, deadline } = parseQuickAdd(raw); if (!title) return null;
+  const t = { id: uid(), title, eventId: evId || null, assigneeId, startDate: '', deadlineDate: '', daysBefore: null, fixed: false, progress: 0, subtasks: [], note: '', order: state.tasks.length };
+  if (deadline) setTaskDeadline(t, deadline); else if (evById(evId)?.date) { t.daysBefore = 30; }
+  state.tasks.push(t); return t;
+}
 function bindPlanList(root) {
-  root.querySelectorAll('[data-ev]').forEach(h => h.onclick = () => eventForm(evById(h.dataset.ev)));
+  const rerender = () => { save(); render(); };
+  // sự kiện: sửa tại chỗ
+  root.querySelectorAll('[data-ev-name]').forEach(h => h.onclick = () => { const ev = evById(h.dataset.evName); const n = prompt('Tên sự kiện:', ev.name); if (n && n.trim()) { ev.name = n.trim(); rerender(); } });
+  root.querySelectorAll('[data-ev-date]').forEach(i => i.onchange = () => { evById(i.dataset.evDate).date = i.value; rerender(); });
+  root.querySelectorAll('[data-ev-time]').forEach(i => i.onchange = () => { evById(i.dataset.evTime).time = i.value; save(); });
+  root.querySelectorAll('[data-ev-loc]').forEach(i => i.onchange = () => { evById(i.dataset.evLoc).location = i.value.trim(); save(); });
+  root.querySelectorAll('[data-ev-kind]').forEach(s => s.onclick = () => { const ev = evById(s.dataset.evKind); ev.kind = ev.kind === 'main' ? 'sub' : 'main'; rerender(); });
+  root.querySelectorAll('[data-ev-del]').forEach(b => b.onclick = () => { const ev = evById(b.dataset.evDel); const n = state.tasks.filter(t => t.eventId === ev.id).length; if (n && !confirm(`"${ev.name}" có ${n} việc — việc sẽ chuyển sang "Việc chung". Xoá sự kiện?`)) return; state.tasks.forEach(t => { if (t.eventId === ev.id) { t.eventId = null; t.daysBefore = null; } }); state.expenses.forEach(e => { if (e.eventId === ev.id) e.eventId = null; }); state.guests.forEach(g => { g.eventIds = (g.eventIds || []).filter(x => x !== ev.id); }); removeWithUndo(state.events, ev.id, ev.name); });
+  const ne = root.querySelector('#newEvName'); if (ne) { ne.onkeydown = e => { if (e.key === 'Enter' && ne.value.trim()) { state.events.push({ id: uid(), name: ne.value.trim(), kind: 'main', date: '', time: '', location: '', order: state.events.length }); addingEvent = false; rerender(); } if (e.key === 'Escape') { addingEvent = false; renderPlanList(); } }; ne.onblur = () => { if (!ne.value.trim()) { addingEvent = false; renderPlanList(); } }; }
+  // thêm việc
+  root.querySelectorAll('[data-add-for]').forEach(inp => inp.onkeydown = e => {
+    if (e.key !== 'Enter') return; const evId = inp.dataset.addFor || null;
+    if (!addTask(evId, inp.value)) return;
+    rerender(); const again = view().querySelector(`[data-add-for="${evId || ''}"]`); if (again) again.focus();
+  });
+  root.querySelectorAll('[data-sugg]').forEach(c => c.onclick = () => { addTask(c.dataset.suggEv || null, c.dataset.sugg); rerender(); });
+  // dòng việc
   root.querySelectorAll('.task-row[data-task]').forEach(row => {
     const t = state.tasks.find(x => x.id === row.dataset.task);
-    row.querySelectorAll('[data-edit]').forEach(el => el.onclick = () => taskForm(t));
+    row.querySelectorAll('[data-toggle]').forEach(el => el.onclick = () => { expandedTaskId = expandedTaskId === t.id ? null : t.id; renderPlanList(); });
     row.querySelector('[data-done]').onchange = e => setProgress(t, e.target.checked ? 100 : 0);
-    row.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const i = Number(b.dataset.step); setProgress(t, i === 0 && t.progress === 25 ? 0 : (i + 1) * 25 > 100 ? 100 : i === 0 ? 25 : (i + 1) * 25); });
+    row.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const i = Number(b.dataset.step); const v = i === 0 ? 25 : Math.min(100, (i + 1) * 25); setProgress(t, t.progress === v && v === 25 ? 0 : v); });
   });
-  root.querySelectorAll('[data-add-for]').forEach(inp => inp.onkeydown = e => {
-    if (e.key !== 'Enter') return; const title = inp.value.trim(); if (!title) return;
-    const evId = inp.dataset.addFor || null, ev = evId ? evById(evId) : null;
-    state.tasks.push({ id: uid(), title, eventId: evId, assigneeId: null, startDate: '', deadlineMode: ev?.date ? 'relative' : 'fixed', deadlineDate: '', daysBefore: 30, progress: 0, subtasks: [], note: '', order: state.tasks.length });
-    save(); render(); const again = view().querySelector(`[data-add-for="${evId || ''}"]`); if (again) again.focus();
+  // chi tiết việc
+  root.querySelectorAll('[data-detail]').forEach(d => {
+    const t = state.tasks.find(x => x.id === d.dataset.detail);
+    d.querySelectorAll('[data-toggle]').forEach(el => el.onclick = () => { expandedTaskId = null; renderPlanList(); });
+    d.querySelectorAll('[data-tf]').forEach(el => el.onchange = () => {
+      const f = el.dataset.tf, v = el.type === 'checkbox' ? el.checked : el.value;
+      if (f === 'title') { if (v.trim()) { t.title = v.trim(); const m = taskMoney(t); if (m) m.title = t.title; } }
+      else if (f === 'deadline') setTaskDeadline(t, v);
+      else if (f === 'fixed') { t.fixed = v; setTaskDeadline(t, taskDeadline(t) || t.deadlineDate); }
+      else if (f === 'eventId') { const cur = taskDeadline(t); t.eventId = v || null; const m = taskMoney(t); if (m) m.eventId = t.eventId; setTaskDeadline(t, cur); }
+      else t[f] = v;
+      rerender();
+    });
+    d.querySelector('[data-sub-add]').onkeydown = e => { if (e.key === 'Enter' && e.target.value.trim()) { (t.subtasks = t.subtasks || []).push({ id: uid(), title: e.target.value.trim(), done: false }); syncProgressFromSubs(t); rerender(); view().querySelector(`[data-detail="${t.id}"] [data-sub-add]`)?.focus(); } };
+    d.querySelectorAll('[data-sub]').forEach(sl => {
+      const s = t.subtasks.find(x => x.id === sl.dataset.sub);
+      sl.querySelector('[data-sub-done]').onchange = e => { s.done = e.target.checked; syncProgressFromSubs(t); rerender(); };
+      sl.querySelector('[data-sub-title]').onchange = e => { s.title = e.target.value.trim() || s.title; save(); };
+      sl.querySelector('[data-sub-rm]').onclick = () => { t.subtasks = t.subtasks.filter(x => x !== s); syncProgressFromSubs(t); rerender(); };
+    });
+    d.querySelectorAll('[data-mf]').forEach(el => el.onchange = () => {
+      const m = ensureTaskMoney(t); const f = el.dataset.mf;
+      m[f] = f === 'planned' ? (Number(el.value) || 0) : (el.value || null);
+      cleanupTaskMoney(t); rerender();
+    });
+    d.querySelector('[data-ins-add]').onclick = () => { ensureTaskMoney(t).installments.push({ id: uid(), label: '', amount: 0, dueDate: '', paid: false }); rerender(); };
+    d.querySelectorAll('[data-ins]').forEach(il => {
+      const m = taskMoney(t); const i = m.installments.find(x => x.id === il.dataset.ins);
+      il.querySelectorAll('[data-ins-f]').forEach(el => el.onchange = () => { const f = el.dataset.insF; i[f] = f === 'paid' ? el.checked : f === 'amount' ? (Number(el.value) || 0) : el.value; if (f === 'paid' && i.paid) i.paidDate = todayISO(); rerender(); });
+      il.querySelector('[data-ins-rm]').onclick = () => { m.installments = m.installments.filter(x => x !== i); cleanupTaskMoney(t); rerender(); };
+    });
+    d.querySelector('[data-task-del]').onclick = () => { const m = taskMoney(t); if (m) state.expenses = state.expenses.filter(e => e !== m); expandedTaskId = null; removeWithUndo(state.tasks, t.id, t.title); if (m) toast(`Đã xoá "${t.title}" (kèm khoản chi)`, () => { state.tasks.push(t); state.expenses.push(m); }); };
   });
 }
+function cleanupTaskMoney(t) { const m = taskMoney(t); if (m && !m.planned && !(m.installments || []).length) state.expenses = state.expenses.filter(e => e !== m); }
+function syncProgressFromSubs(t) { const s = t.subtasks || []; if (!s.length) return; const p = Math.round(s.filter(x => x.done).length / s.length * 4) * 25; t.progress = p; t.doneAt = p >= 100 ? (t.doneAt || todayISO()) : null; }
 function setProgress(t, p) { t.progress = p; if (p >= 100) t.doneAt = t.doneAt || todayISO(); else t.doneAt = null; save(); render(); }
 
 function renderGantt() {
@@ -455,25 +516,8 @@ function renderGantt() {
   const genBlock = gen.length ? `<div class="g-row evt"><div class="g-label">Việc chung</div><div class="g-lane">${grid}${todayLine}</div></div>${rowsFor(gen)}` : '';
   document.getElementById('planBody').innerHTML = `<div class="gantt"><div class="gantt-inner"><div class="g-head"><div></div><div class="g-months">${monthHead}</div></div>${blocks}${genBlock}</div></div>
     <div class="legend"><span><i style="background:var(--accent)"></i> Đang làm</span><span><i style="background:var(--success)"></i> Xong</span><span><i style="background:var(--danger)"></i> Quá hạn</span><span><i style="background:var(--warning-bg);border:1px solid var(--warning)"></i> Sắp bị vội</span><span><i style="background:var(--accent);width:9px;transform:rotate(45deg)"></i> Mốc sự kiện</span><span><i style="background:var(--accent);width:2px;height:12px;opacity:.5"></i> Hôm nay</span></div>`;
-  view().querySelectorAll('.g-bar[data-task]').forEach(b => b.onclick = () => taskForm(state.tasks.find(t => t.id === b.dataset.task)));
-  view().querySelectorAll('[data-ev]').forEach(h => h.onclick = () => eventForm(evById(h.dataset.ev)));
-}
-
-function suggestModal() {
-  const existing = new Set(state.tasks.map(t => t.title.toLowerCase()));
-  const evSel = evOpts('Việc chung');
-  const body = Object.entries(SUGGESTED).map(([grp, items]) => `<div><div class="section-title" style="margin-top:6px">${esc(grp)}</div><div class="check-row" style="flex-direction:column;gap:6px">${items.map(it => `<label style="${existing.has(it.toLowerCase()) ? 'opacity:.45' : ''}"><input type="checkbox" name="sg" value="${esc(it)}" data-grp="${esc(grp)}" ${existing.has(it.toLowerCase()) ? 'disabled' : ''}> ${esc(it)}${existing.has(it.toLowerCase()) ? ' <span class="small faint">(đã có)</span>' : ''}</label>`).join('')}</div></div>`).join('');
-  openModal('Việc gợi ý (phong tục miền Bắc)', `<p class="small muted" style="margin:0">Tick những việc còn thiếu. Việc sẽ gắn vào sự kiện cùng tên nếu có, hoặc chọn bên dưới.</p>${F.select('fallbackEv', 'Việc không khớp tên sự kiện → gắn vào', evSel, '')}${body}`, {
-    submitLabel: 'Thêm các việc đã chọn',
-    onSubmit: (fd, form) => {
-      const fb = fd.get('fallbackEv') || null;
-      form.querySelectorAll('input[name=sg]:checked').forEach(cb => {
-        const ev = state.events.find(e => e.name.toLowerCase() === cb.dataset.grp.toLowerCase());
-        const evId = ev ? ev.id : fb;
-        state.tasks.push({ id: uid(), title: cb.value, eventId: evId, assigneeId: null, startDate: '', deadlineMode: evId && evById(evId)?.date ? 'relative' : 'fixed', deadlineDate: '', daysBefore: 30, progress: 0, subtasks: [], note: '', order: state.tasks.length });
-      });
-    },
-  });
+  view().querySelectorAll('.g-bar[data-task]').forEach(b => b.onclick = () => { expandedTaskId = b.dataset.task; location.hash = '#/plan'; });
+  view().querySelectorAll('[data-ev]').forEach(h => h.onclick = () => { location.hash = '#/plan'; });
 }
 
 function renderExpenses() {
@@ -486,7 +530,7 @@ function renderExpenses() {
   const rows = catOrder.filter(k => byCat[k]).map(k => byCat[k].map(e => {
     const pd = expPaid(e), ins = (e.installments || []);
     const pills = ins.length ? ins.map(i => `<span class="pill ${i.paid ? 'ok' : (i.dueDate && daysDiff(today, i.dueDate) <= 14 ? 'warn' : 'neutral')}">${esc(i.label)}${i.paid ? ' ✓' : i.dueDate ? ' · ' + fmtD(i.dueDate) : ''}</span>`).join(' ') : '<span class="pill neutral">Chưa có đợt</span>';
-    return `<tr class="clickable" data-exp="${e.id}"><td>${esc(e.title)}<div class="sub">${esc(catLabel(e.categoryId))}${e.eventId ? ' · ' + esc(evById(e.eventId)?.name || '') : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></td><td>${e.vendorId ? esc(catLabel(e.vendorId)) : '<span class="faint">—</span>'}</td><td>${pills}</td><td class="n">${(e.planned || 0).toLocaleString('vi-VN')}</td><td class="n">${pd.toLocaleString('vi-VN')}</td></tr>`;
+    return `<tr class="clickable" data-exp="${e.id}" ${e.taskId ? `data-task-link="${e.taskId}"` : ''}><td>${esc(e.title)}${e.taskId ? ' <span class="pill neutral" title="Gắn với việc trong Kế hoạch">việc</span>' : ''}<div class="sub">${esc(catLabel(e.categoryId))}${e.eventId ? ' · ' + esc(evById(e.eventId)?.name || '') : ''}${e.note ? ' · ' + esc(e.note) : ''}</div></td><td>${e.vendorId ? esc(catLabel(e.vendorId)) : '<span class="faint">—</span>'}</td><td>${pills}</td><td class="n">${(e.planned || 0).toLocaleString('vi-VN')}</td><td class="n">${pd.toLocaleString('vi-VN')}</td></tr>`;
   }).join('')).join('');
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Chi phí</h1><p>Ngân sách ${fmtMoney(state.settings.totalBudget)} · mỗi khoản ghi rõ sản phẩm/dịch vụ, nhà cung cấp và các đợt trả.</p></div><div class="actions"><button class="btn primary sm" id="addExp">+ Thêm khoản chi</button></div></div>
     <div class="stat-grid" style="grid-template-columns:repeat(3,1fr)">
@@ -497,7 +541,7 @@ function renderExpenses() {
     ${due.length ? `<div class="card"><div class="card-head"><h3>Lịch trả tiếp theo</h3></div><div class="card-body">${due.slice(0, 6).map(x => `<div class="list-row clickable" data-exp="${x.e.id}"><div class="t"><div class="title">${esc(x.e.title)} — ${esc(x.i.label)}</div><div class="meta">${x.e.vendorId ? esc(catLabel(x.e.vendorId)) + ' · ' : ''}${fmtD(x.i.dueDate, true)} · ${x.d < 0 ? `<span class="pill danger">quá hẹn ${-x.d} ngày</span>` : x.d === 0 ? '<span class="pill warn">hôm nay</span>' : x.d + ' ngày nữa'}</div></div><div class="amt">${fmtMoney(x.i.amount)}</div><button class="btn sm" data-pay="${x.e.id}:${x.i.id}">Đã trả</button></div>`).join('')}</div></div>` : ''}
     <div class="table-wrap"><table class="tbl"><thead><tr><th>Sản phẩm / dịch vụ</th><th>Nhà cung cấp</th><th>Đợt trả</th><th class="n">Dự kiến</th><th class="n">Đã trả</th></tr></thead><tbody>${rows || '<tr><td colspan="5" class="empty">Chưa có khoản chi. Bấm "+ Thêm khoản chi".</td></tr>'}</tbody>${rows ? `<tfoot><tr><td>Tổng</td><td></td><td></td><td class="n">${planned.toLocaleString('vi-VN')}</td><td class="n">${paid.toLocaleString('vi-VN')}</td></tr></tfoot>` : ''}</table></div></section>`;
   document.getElementById('addExp').onclick = () => expenseForm();
-  view().querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('[data-pay]')) return; expenseForm(state.expenses.find(x => x.id === el.dataset.exp)); }));
+  view().querySelectorAll('[data-exp]').forEach(el => el.addEventListener('click', e => { if (e.target.closest('[data-pay]')) return; if (el.dataset.taskLink) { expandedTaskId = el.dataset.taskLink; location.hash = '#/plan'; return; } expenseForm(state.expenses.find(x => x.id === el.dataset.exp)); }));
   view().querySelectorAll('[data-pay]').forEach(b => b.onclick = () => { const [eid, iid] = b.dataset.pay.split(':'); const i = state.expenses.find(x => x.id === eid)?.installments.find(x => x.id === iid); if (i) { i.paid = true; i.paidDate = todayISO(); save(); render(); toast('Đã ghi nhận đã trả'); } });
 }
 
@@ -648,13 +692,14 @@ function closeNav() { sidebar.classList.remove('open'); scrim.hidden = true; }
 document.getElementById('openNav').onclick = () => { sidebar.classList.add('open'); scrim.hidden = false; };
 scrim.onclick = closeNav;
 window.addEventListener('hashchange', () => { document.getElementById('view').scrollTop = 0; render(); });
-document.getElementById('quickAdd').onclick = () => { const tab = location.hash.split('/')[1]; if (tab === 'expenses') expenseForm(); else if (tab === 'guests') guestForm(); else taskForm(); };
+document.getElementById('quickAdd').onclick = () => { const tab = location.hash.split('/')[1]; if (tab === 'expenses') expenseForm(); else if (tab === 'guests') guestForm(); else { location.hash = '#/plan'; setTimeout(() => view().querySelector('[data-add-for]')?.focus(), 50); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('modalRoot').innerHTML = ''; });
 
 // ---------- Boot ----------
 (async () => {
   try { state = await idbGet(KEY); } catch (e) { console.warn('IDB lỗi, dùng bộ nhớ tạm', e); }
   if (!state) { state = seedState(); save(); }
+  state.tasks.forEach(t => { if (t.deadlineMode) { t.fixed = t.deadlineMode === 'fixed'; if (t.fixed) t.daysBefore = null; delete t.deadlineMode; } });
   if (!state.settings.lastBackup || (Date.now() - (state.settings.lastBackupTs || 0)) > 7 * 86400000) { /* nhắc nhẹ trong Cài đặt, không chặn */ }
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
