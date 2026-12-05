@@ -139,8 +139,20 @@ a{color:var(--accent);}
 .eo-head{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin-bottom:6px;}
 .eo-name{font-family:var(--font-display);font-weight:600;font-size:.95rem;}
 .eo-sub{font-size:.76rem;color:var(--ink-faint);}
-.eo-money{display:flex;align-items:center;gap:10px;margin-top:6px;}
+.eo-money{display:flex;flex-direction:column;gap:4px;margin-top:8px;}
+.eo-money-labels{display:flex;gap:14px;font-size:.76rem;color:var(--ink-soft);}
+.eo-money-labels b{font-weight:700;margin-left:3px;}
+.num.over{color:var(--danger);}
 .eo-money .bullet-track{flex:1;}
+
+.budget-figures{display:flex;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap;}
+.budget-figures > div{display:flex;flex-direction:column;gap:3px;}
+.budget-figures b{font-family:var(--font-display);font-size:1.15rem;font-weight:600;}
+
+.alloc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 18px;border-bottom:1px solid var(--border);}
+.alloc-row:last-child{border-bottom:none;}
+.alloc-name{font-size:.85rem;}
+.alloc-input{width:110px;}
 
 /* bullet chart: cột = thực tế, vạch đứng = dự kiến/ngân sách */
 .bullet-row{display:grid;grid-template-columns:130px 1fr 110px;align-items:center;gap:12px;padding:8px 18px;border-bottom:1px solid var(--border);}
@@ -174,16 +186,22 @@ a{color:var(--accent);}
 .task-row .t-title{flex:1;min-width:90px;font-size:.87rem;font-weight:500;}
 .task-row.done .t-title{text-decoration:line-through;color:var(--ink-faint);}
 .task-row .t-date{width:122px;font-size:.78rem;color:var(--ink-soft);}
-.task-row .fixed-toggle{display:inline-flex;align-items:center;gap:4px;font-size:.7rem;color:var(--ink-faint);cursor:pointer;white-space:nowrap;}
-.task-row .fixed-toggle input{accent-color:var(--accent);}
+.task-row [data-reset-date]{color:var(--ink-faint);font-size:.78rem;padding:3px 6px;}
 .task-row .steps-wrap{grid-area:steps;justify-self:end;}
 .task-row .t-who{grid-area:who;}
 .task-row [data-task-del]{grid-area:del;justify-self:end;}
-.task-row .t-sub{grid-area:sub;display:flex;gap:14px;align-items:center;flex-wrap:wrap;}
-.task-row .t-note{flex:1;min-width:120px;font-size:.78rem;color:var(--ink-soft);}
-.task-row .t-money{display:flex;align-items:center;gap:6px;font-size:.72rem;color:var(--ink-faint);}
-.task-row .t-money label{white-space:nowrap;}
-.task-row .t-money-in{width:100px;font-size:.78rem;}
+.task-row .t-sub{grid-area:sub;display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;}
+.task-row .t-note{flex:1;min-width:140px;font-size:.82rem;color:var(--ink-soft);align-self:center;padding:7px 8px;}
+
+/* ô dự kiến/thực tế: khung rõ ràng, nhãn trên đầu, dễ phân biệt */
+.t-money-box{display:flex;flex-direction:column;gap:4px;}
+.t-money-box label{font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-faint);font-weight:600;}
+.t-money-box.actual label{color:var(--accent);}
+.money-input-wrap{display:flex;align-items:center;background:var(--bg-sunken);border:1px solid var(--border);border-radius:8px;padding:2px 10px;min-width:118px;}
+.t-money-box.actual .money-input-wrap{background:var(--accent-soft);border-color:var(--accent-soft);}
+.money-input-wrap .unit{font-size:.74rem;color:var(--ink-faint);margin-left:4px;}
+.money-input{border:none;background:none;font-size:.9rem;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);padding:5px 0;width:90px;outline:none;text-align:right;}
+.t-money-box.actual .money-input{color:var(--accent-soft-ink);}
 input.inline,select.inline{border:1px solid transparent;border-radius:6px;padding:4px 6px;background:none;font-family:inherit;color:var(--ink);outline:none;}
 input.inline:hover,select.inline:hover,input.inline:focus,select.inline:focus{border-color:var(--border-strong);background:var(--bg-elevated);}
 .task-row.head{padding:6px 16px;background:var(--bg-sunken);font-size:.66rem;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-faint);font-weight:600;}
@@ -329,8 +347,10 @@ table.tbl{width:100%;border-collapse:collapse;}
   .task-row .t-date{width:auto;flex:1;min-width:110px;}
   .task-row .steps-wrap{justify-self:stretch;justify-content:space-between;}
   .task-row .t-who{width:100%;}
-  .task-row .t-sub{flex-direction:column;align-items:stretch;gap:6px;}
-  .task-row .t-money{justify-content:space-between;}
+  .task-row .t-sub{flex-direction:column;align-items:stretch;gap:8px;}
+  .t-money-box{flex-direction:row;align-items:center;justify-content:space-between;}
+  .money-input-wrap{flex:1;justify-content:flex-end;}
+  .money-input{flex:1;}
   .event-head .mini-prog{width:100%;}
   .prog-row .name{width:110px;}
   .bullet-row{grid-template-columns:1fr;row-gap:6px;}

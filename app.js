@@ -70,10 +70,10 @@ function seedState() {
   [['Họ nội', 'Bố mẹ chú rể', 60], ['Họ ngoại', 'Bố mẹ chú rể', 40], ['Bạn cấp 2', 'Minh', 15], ['Bạn cấp 3', 'Minh', 25], ['Bạn đại học', 'Minh', 30], ['Đồng nghiệp', 'Minh', 40], ['Bạn bè cô dâu', 'Người ấy', 50], ['Họ hàng cô dâu', 'Bố mẹ cô dâu', 60]]
     .forEach(([l, o, n], i) => categories.push(cat('guestGroup', l, { order: i, parentId: owner(o), expected: n })));
   const events = [
-    { id: uid(), name: 'Dạm ngõ', kind: 'sub', date: '', time: '', location: '', note: '', order: 0 },
-    { id: uid(), name: 'Ăn hỏi', kind: 'main', date: '', time: '', location: '', note: '', order: 1 },
-    { id: uid(), name: 'Lễ cưới', kind: 'main', date: '', time: '', location: '', note: '', order: 2 },
-    { id: uid(), name: 'Cưới nhà thờ', kind: 'main', date: '', time: '', location: '', note: '', order: 3 },
+    { id: uid(), name: 'Dạm ngõ', kind: 'sub', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 0 },
+    { id: uid(), name: 'Ăn hỏi', kind: 'main', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 1 },
+    { id: uid(), name: 'Lễ cưới', kind: 'main', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 2 },
+    { id: uid(), name: 'Cưới nhà thờ', kind: 'main', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 3 },
   ];
   return { version: 1, settings: { totalBudget: 350000000, seatsPerTable: 10, coupleName: 'Minh & Người ấy' }, categories, events, tasks: [], expenses: [], guests: [] };
 }
@@ -95,24 +95,29 @@ const evById = id => state.events.find(e => e.id === id);
 // Sự kiện xếp theo ngày (chưa có ngày thì xuống cuối), cùng ngày thì theo thứ tự thêm
 const sortedEvents = () => [...state.events].sort((a, b) => ((a.date || '9999') + (a.time || '')).localeCompare((b.date || '9999') + (b.time || '')) || byOrder(a, b));
 
-// Hạn: việc thuộc sự kiện có ngày và không "giữ nguyên ngày" → tự dịch theo ngày lễ (lưu daysBefore).
-function taskRelative(t) { const ev = evById(t.eventId); return !!(ev?.date) && !t.fixed && t.daysBefore != null; }
-function taskDeadline(t) {
-  if (taskRelative(t)) return addDays(evById(t.eventId).date, -(Number(t.daysBefore) || 0));
-  return t.deadlineDate || null;
-}
-function setTaskDeadline(t, iso) {
-  t.deadlineDate = iso || '';
-  const ev = evById(t.eventId);
-  if (iso && ev?.date && !t.fixed) t.daysBefore = daysDiff(iso, ev.date); else t.daysBefore = null;
-}
+// Ngày việc: để trống → tự động lấy đúng ngày của sự kiện (đổi ngày lễ thì việc đổi theo).
+// Chọn ngày riêng → khoá cố định ngày đó, không đổi theo sự kiện nữa.
+function taskAutoDate(t) { return !t.deadlineDate && !!evById(t.eventId)?.date; }
+function taskDeadline(t) { return t.deadlineDate || evById(t.eventId)?.date || null; }
 function taskMoney(t) { return state.expenses.find(e => e.taskId === t.id); }
 function ensureTaskMoney(t) {
   let e = taskMoney(t);
   if (!e) { e = { id: uid(), taskId: t.id, title: t.title, categoryId: null, vendorId: null, eventId: t.eventId || null, planned: 0, actualPaid: 0, installments: [], note: '' }; state.expenses.push(e); }
   return e;
 }
-function eventMoney(evId) { const es = state.expenses.filter(e => (e.eventId || null) === evId); return { planned: sum(es, e => e.planned), paid: sum(es, expPaid) }; }
+// Dự kiến ưu tiên ngân sách đã phân bổ cho sự kiện (Cài đặt); chưa phân bổ thì cộng dồn từ các khoản chi gắn sự kiện đó.
+function eventMoney(evId) {
+  const es = state.expenses.filter(e => (e.eventId || null) === evId);
+  const bottomUp = sum(es, e => e.planned);
+  const ev = evId ? evById(evId) : null;
+  const allocated = ev?.budgetLimit || 0;
+  return { planned: allocated || bottomUp, allocated, bottomUp, paid: sum(es, expPaid) };
+}
+function totalAllocated() { return sum(sortedEvents(), e => e.budgetLimit || 0); }
+function totalPlannedOverall() {
+  const genPlanned = sum(state.expenses.filter(e => !e.eventId), e => e.planned);
+  return sum(sortedEvents(), e => eventMoney(e.id).planned) + genPlanned;
+}
 function taskStatus(t) {
   const today = todayISO(), dl = taskDeadline(t);
   if ((t.progress || 0) >= 100) return 'done';
@@ -275,7 +280,7 @@ function renderOverview(mode) {
   const stats = { late: 0, soon: 0, done: 0 };
   tasks.forEach(t => { const s = taskStatus(t); if (stats[s] !== undefined) stats[s]++; });
   const overall = tasks.length ? Math.round(sum(tasks, t => t.progress || 0) / tasks.length) : 0;
-  const planned = sum(state.expenses, e => e.planned), paid = sum(state.expenses, expPaid);
+  const paid = sum(state.expenses, expPaid); const plannedOverall = totalPlannedOverall(); const allocated = totalAllocated();
   const budget = state.settings.totalBudget || 0;
   const dueSoon = state.expenses.flatMap(e => (e.installments || []).filter(i => !i.paid && i.dueDate && daysDiff(today, i.dueDate) <= 14).map(i => ({ e, i })));
   const guests = state.guests, expectedTotal = sum(cats('guestGroup'), c => c.expected), invited = guests.filter(g => g.invited).length;
@@ -314,7 +319,7 @@ function renderOverview(mode) {
     const cd = countdownInfo(e); const m = eventMoney(e.id);
     return `<div class="event-ov-row"><div class="eo-head"><span class="eo-name">${esc(e.name)}</span><span class="pill ${cd.cls}">${cd.text}</span><span class="eo-sub">${e.date ? fmtD(e.date, true) : ''}${e.date ? ' · ' : ''}${n} việc · tiến độ ${p}%</span></div>
       <div class="bar-track"><div class="bar-fill ${e.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div>
-      ${(m.planned || m.paid) ? `<div class="eo-money">${bulletChart(m.planned, m.paid, { compact: true })}<span class="num small">${fmtTr(m.paid)}<span class="faint">/${fmtTr(m.planned)}</span></span></div>` : ''}
+      ${(m.planned || m.paid) ? `<div class="eo-money"><span class="eo-money-labels"><span>Dự kiến <b class="num">${fmtTr(m.planned)}</b></span><span>Đã chi <b class="num ${m.paid > m.planned && m.planned ? 'over' : ''}">${fmtTr(m.paid)}</b></span></span>${bulletChart(m.planned, m.paid, { compact: true })}</div>` : ''}
     </div>`;
   });
   const gen = tasks.filter(t => !t.eventId);
@@ -334,11 +339,15 @@ function renderOverview(mode) {
         <div class="card"><div class="card-head"><h3>Việc cần chú ý</h3></div><div class="card-body">${attention.length ? attention.slice(0, 8).map(t => `<div class="list-row clickable" data-task="${t.id}"><div class="t"><div class="title">${esc(t.title)}</div><div class="meta">${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%</div></div>${statusPill(t)}</div>`).join('') : '<div class="empty">Không có việc nào cần chú ý. Tốt!</div>'}</div></div>
       </div>
       <div>
-        <div class="card"><div class="card-head"><h3>Ngân sách — dự kiến &amp; thực tế</h3><a class="btn ghost sm" href="#/plan">Mở Kế hoạch</a></div>
+        <div class="card"><div class="card-head"><h3>Ngân sách — dự kiến &amp; thực tế</h3><a class="btn ghost sm" href="#/settings">Phân bổ ở Cài đặt</a></div>
           <div class="card-body pad">
-            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px"><span class="small muted">Tổng: đã chi / ngân sách</span><span class="num" style="font-family:var(--font-display);font-size:1.3rem;font-weight:600"><span style="color:var(--accent)">${fmtTr(paid)}</span><span class="faint"> / ${fmtTr(budget)}</span></span></div>
-            ${bulletChart(budget, paid)}
-            <div class="small faint" style="margin-top:8px">Vạch đứng = ngân sách/dự kiến · cột = đã chi thực tế. Dự kiến các khoản đã lên ${fmtTr(planned)}${dueSoon.length ? ` · sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày` : ''}</div>
+            <div class="budget-figures">
+              <div><span class="small muted">Ngân sách tổng</span><b class="num">${fmtTr(budget)}</b></div>
+              <div><span class="small muted">Dự kiến</span><b class="num ${plannedOverall > budget ? 'over' : ''}">${fmtTr(plannedOverall)}</b></div>
+              <div><span class="small muted">Đã chi (thực tế)</span><b class="num accent">${fmtTr(paid)}</b></div>
+            </div>
+            ${bulletChart(plannedOverall, paid)}
+            <div class="small faint" style="margin-top:8px">Vạch đứng = dự kiến · cột = đã chi thực tế.${allocated ? ` Đã phân bổ ${fmtTr(allocated)}/${fmtTr(budget)} theo sự kiện (sửa ở Cài đặt).` : ' Chưa phân bổ ngân sách theo sự kiện — vào Cài đặt để chia.'}${plannedOverall > budget ? ' <b class="over">Dự kiến đang vượt ngân sách.</b>' : ''}${dueSoon.length ? ` · sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày` : ''}</div>
           </div>
           ${catBullets ? `<div class="section-title" style="padding:0 18px;margin:4px 0 0">Theo hạng mục</div><div class="card-body pad" style="padding-top:4px">${catBullets}</div>` : ''}
         </div>
@@ -423,26 +432,32 @@ function suggestionChips(ev) {
 function taskRowHTML(t) {
   const p = t.progress || 0, st = taskStatus(t), level = Math.round(p / 25);
   const steps = [0, 1, 2, 3, 4].map(i => `<button data-step="${i}" class="${p > 0 && i < level ? 'on' : ''} ${p >= 100 ? 'full' : ''}" title="${(i + 1) * 25 > 100 ? 100 : i === 0 ? 25 : (i + 1) * 25}%"></button>`).join('');
-  const dl = taskDeadline(t);
-  const rel = taskRelative(t) ? `<span class="pill neutral" title="Tự dịch theo ngày lễ">T-${t.daysBefore}</span>` : '';
-  const m = taskMoney(t) || { planned: '', actualPaid: '' };
   const ev = evById(t.eventId);
-  const fixedToggle = ev?.date ? `<label class="fixed-toggle" title="Tick để giữ nguyên ngày này, không tự dịch theo ngày ${esc(ev.name)}"><input type="checkbox" data-tf="fixed" ${t.fixed ? 'checked' : ''}> giữ ngày</label>` : '';
+  const auto = taskAutoDate(t);
+  const dl = taskDeadline(t);
+  const autoTag = auto ? `<span class="pill neutral" title="Chưa chọn ngày riêng — tự lấy theo ngày ${esc(ev.name)}">tự động theo ${esc(ev.name)}</span>` : (t.deadlineDate && ev?.date ? `<button type="button" class="btn icon-btn sm-reset" data-reset-date title="Bỏ chọn, quay lại tự động theo ngày ${esc(ev.name)}">⟲</button>` : '');
+  const m = taskMoney(t) || { planned: '', actualPaid: '' };
   return `<div class="task-row ${st === 'done' ? 'done' : ''}" data-task="${t.id}">
     <input type="checkbox" data-done ${p >= 100 ? 'checked' : ''} title="Đánh dấu xong">
     <div class="t-main">
       <input type="text" class="inline t-title" value="${esc(t.title)}" data-tf="title">
       ${statusPill(t)}
-      <input type="date" class="inline t-date" value="${esc(dl || '')}" data-tf="deadline" title="Ngày làm việc này">
-      ${fixedToggle}${rel}
+      <input type="date" class="inline t-date" value="${esc(t.deadlineDate || '')}" data-tf="deadline" title="Chọn ngày riêng cho việc này — để trống thì tự theo ngày sự kiện">
+      ${autoTag}
     </div>
     <div class="steps-wrap"><div class="steps">${steps}</div><span class="pctlbl">${p}%</span></div>
-    <select class="inline t-who" data-tf="assigneeId" title="Phụ trách">${catOpts('assignee', '— phụ trách —').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.assigneeId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>
+    <select class="inline t-who" data-tf="assigneeId" title="Phụ trách">${catOpts('assignee', '— phụ trách —').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.assigneeId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}<option value="__new__">+ Thêm người khác…</option></select>
     <button class="btn icon-btn" data-task-del title="Xoá việc">✕</button>
     <div class="t-sub">
       <input type="text" class="inline t-note" placeholder="Ghi chú…" value="${esc(t.note || '')}" data-tf="note">
-      <span class="t-money"><label>Dự kiến</label><input type="number" min="0" class="inline t-money-in" placeholder="₫" value="${esc(m.planned || '')}" data-mf="planned"></span>
-      <span class="t-money"><label>Thực tế</label><input type="number" min="0" class="inline t-money-in" placeholder="₫" value="${esc(m.actualPaid || '')}" data-mf="actualPaid"></span>
+      <div class="t-money-box">
+        <label>Dự kiến chi</label>
+        <div class="money-input-wrap"><input type="text" inputmode="numeric" class="money-input" placeholder="0" value="${m.planned ? Number(m.planned).toLocaleString('vi-VN') : ''}" data-mf="planned"><span class="unit">₫</span></div>
+      </div>
+      <div class="t-money-box actual">
+        <label>Thực tế đã chi</label>
+        <div class="money-input-wrap"><input type="text" inputmode="numeric" class="money-input" placeholder="0" value="${m.actualPaid ? Number(m.actualPaid).toLocaleString('vi-VN') : ''}" data-mf="actualPaid"><span class="unit">₫</span></div>
+      </div>
     </div>
   </div>`;
 }
@@ -456,8 +471,7 @@ function parseQuickAdd(raw) {
 }
 function addTask(evId, raw) {
   const { title, assigneeId, deadline } = parseQuickAdd(raw); if (!title) return null;
-  const t = { id: uid(), title, eventId: evId || null, assigneeId, deadlineDate: '', daysBefore: null, fixed: false, progress: 0, note: '', order: state.tasks.length };
-  if (deadline) setTaskDeadline(t, deadline); else if (evById(evId)?.date) { t.daysBefore = 30; }
+  const t = { id: uid(), title, eventId: evId || null, assigneeId, deadlineDate: deadline || '', progress: 0, note: '', order: state.tasks.length };
   state.tasks.push(t); return t;
 }
 function bindPlanList(root) {
@@ -468,7 +482,7 @@ function bindPlanList(root) {
   root.querySelectorAll('[data-ev-time]').forEach(i => i.onchange = () => { evById(i.dataset.evTime).time = i.value; save(); });
   root.querySelectorAll('[data-ev-loc]').forEach(i => i.onchange = () => { evById(i.dataset.evLoc).location = i.value.trim(); save(); });
   root.querySelectorAll('[data-ev-kind]').forEach(s => s.onclick = () => { const ev = evById(s.dataset.evKind); ev.kind = ev.kind === 'main' ? 'sub' : 'main'; rerender(); });
-  root.querySelectorAll('[data-ev-del]').forEach(b => b.onclick = () => { const ev = evById(b.dataset.evDel); const n = state.tasks.filter(t => t.eventId === ev.id).length; if (n && !confirm(`"${ev.name}" có ${n} việc — việc sẽ chuyển sang "Việc chung". Xoá sự kiện?`)) return; state.tasks.forEach(t => { if (t.eventId === ev.id) { t.eventId = null; t.daysBefore = null; } }); state.expenses.forEach(e => { if (e.eventId === ev.id) e.eventId = null; }); state.guests.forEach(g => { g.eventIds = (g.eventIds || []).filter(x => x !== ev.id); }); removeWithUndo(state.events, ev.id, ev.name); });
+  root.querySelectorAll('[data-ev-del]').forEach(b => b.onclick = () => { const ev = evById(b.dataset.evDel); const n = state.tasks.filter(t => t.eventId === ev.id).length; if (n && !confirm(`"${ev.name}" có ${n} việc — việc sẽ chuyển sang "Việc chung". Xoá sự kiện?`)) return; state.tasks.forEach(t => { if (t.eventId === ev.id) t.eventId = null; }); state.expenses.forEach(e => { if (e.eventId === ev.id) e.eventId = null; }); state.guests.forEach(g => { g.eventIds = (g.eventIds || []).filter(x => x !== ev.id); }); removeWithUndo(state.events, ev.id, ev.name); });
   const ne = root.querySelector('#newEvName'); if (ne) { ne.onkeydown = e => { if (e.key === 'Enter' && ne.value.trim()) { state.events.push({ id: uid(), name: ne.value.trim(), kind: 'main', date: '', time: '', location: '', order: state.events.length }); addingEvent = false; rerender(); } if (e.key === 'Escape') { addingEvent = false; renderPlanList(); } }; ne.onblur = () => { if (!ne.value.trim()) { addingEvent = false; renderPlanList(); } }; }
   // thêm việc
   root.querySelectorAll('[data-add-for]').forEach(inp => inp.onkeydown = e => {
@@ -483,16 +497,20 @@ function bindPlanList(root) {
     row.querySelector('[data-done]').onchange = e => setProgress(t, e.target.checked ? 100 : 0);
     row.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const i = Number(b.dataset.step); const v = i === 0 ? 25 : Math.min(100, (i + 1) * 25); setProgress(t, t.progress === v && v === 25 ? 0 : v); });
     row.querySelectorAll('[data-tf]').forEach(el => el.onchange = () => {
-      const f = el.dataset.tf, v = el.type === 'checkbox' ? el.checked : el.value;
+      const f = el.dataset.tf, v = el.value;
       if (f === 'title') { if (v.trim()) { t.title = v.trim(); const m = taskMoney(t); if (m) m.title = t.title; } }
-      else if (f === 'deadline') setTaskDeadline(t, v);
-      else if (f === 'fixed') { t.fixed = v; setTaskDeadline(t, taskDeadline(t) || t.deadlineDate); }
+      else if (f === 'deadline') t.deadlineDate = v || '';
+      else if (f === 'assigneeId') {
+        if (v === '__new__') { const n = prompt('Tên người phụ trách mới:'); if (n && n.trim()) { const c = { id: uid(), group: 'assignee', label: n.trim(), order: cats('assignee').length }; state.categories.push(c); t.assigneeId = c.id; } else { el.value = t.assigneeId || ''; return; } }
+        else t.assigneeId = v || null;
+      }
       else t[f] = v || null;
       rerender();
     });
-    row.querySelectorAll('[data-mf]').forEach(el => el.onchange = () => {
-      const m = ensureTaskMoney(t); m[el.dataset.mf] = Number(el.value) || 0;
-      cleanupTaskMoney(t); rerender();
+    row.querySelectorAll('[data-reset-date]').forEach(b => b.onclick = () => { t.deadlineDate = ''; rerender(); });
+    row.querySelectorAll('.money-input').forEach(el => {
+      el.oninput = () => { const digits = el.value.replace(/\D/g, ''); el.value = digits ? Number(digits).toLocaleString('vi-VN') : ''; };
+      el.onchange = () => { const m = ensureTaskMoney(t); m[el.dataset.mf] = Number(el.value.replace(/\D/g, '')) || 0; cleanupTaskMoney(t); rerender(); };
     });
     row.querySelector('[data-task-del]').onclick = () => { const m = taskMoney(t); if (m) state.expenses = state.expenses.filter(e => e !== m); removeWithUndo(state.tasks, t.id, t.title); if (m) toast(`Đã xoá "${t.title}" (kèm khoản chi)`, () => { state.tasks.push(t); state.expenses.push(m); }); };
   });
@@ -646,6 +664,12 @@ function renderSettings() {
         ${F.num('seatsPerTable', 'Người / mâm', state.settings.seatsPerTable)}
         <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="saveSettings">Lưu</button></div>
       </div></div>
+      <div class="card" id="budgetAllocCard"><div class="card-head"><h3>Phân bổ ngân sách theo sự kiện</h3></div>
+        <div class="card-body">
+          ${sortedEvents().map(e => `<div class="alloc-row" data-alloc="${e.id}"><span class="alloc-name">${esc(e.name)}<span class="pill ${e.kind === 'main' ? 'accent' : 'gold'}" style="margin-left:6px">${e.kind === 'main' ? 'Lễ chính' : 'Phụ'}</span></span><div class="money-input-wrap"><input type="text" inputmode="numeric" class="money-input alloc-input" value="${e.budgetLimit ? Number(e.budgetLimit).toLocaleString('vi-VN') : ''}" placeholder="0"><span class="unit">₫</span></div></div>`).join('') || '<div class="empty">Chưa có sự kiện.</div>'}
+        </div>
+        <div class="card-body pad" id="allocSummary" style="border-top:1px solid var(--border)"></div>
+      </div>
       <div class="card"><div class="card-head"><h3>Dữ liệu</h3></div><div class="card-body pad" style="display:flex;flex-direction:column;gap:10px">
         <div class="small muted">Dữ liệu chỉ nằm trên máy này. Sao lưu ra file để giữ bản thứ 2 hoặc chuyển máy.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="backup">Sao lưu (tải file)</button><label class="btn sm" style="cursor:pointer">Nhập lại từ file<input type="file" id="restore" accept="application/json" hidden></label><button class="btn sm danger ghost" id="wipe">Xoá toàn bộ</button></div>
@@ -654,6 +678,12 @@ function renderSettings() {
       ${groupsDef.map(block).join('')}
     </div></section>`;
   document.getElementById('saveSettings').onclick = () => { const p = view(); state.settings.coupleName = p.querySelector('[name=coupleName]').value.trim(); state.settings.totalBudget = Number(p.querySelector('[name=totalBudget]').value) || 0; state.settings.seatsPerTable = Math.max(1, Number(p.querySelector('[name=seatsPerTable]').value) || 10); save(); render(); toast('Đã lưu cài đặt'); };
+  function updateAllocSummary() { const total = state.settings.totalBudget || 0; const allocated = totalAllocated(); const left = total - allocated; const el = document.getElementById('allocSummary'); if (el) el.innerHTML = `<span class="small muted">Đã phân bổ</span> <b class="num">${fmtMoney(allocated)}</b><span class="small muted"> / ${fmtMoney(total)}</span>${left < 0 ? ` <span class="pill danger">Vượt ${fmtMoney(-left)}</span>` : ` <span class="small faint">· còn ${fmtMoney(left)} chưa chia</span>`}`; }
+  updateAllocSummary();
+  view().querySelectorAll('.alloc-row .alloc-input').forEach(el => {
+    el.oninput = () => { const digits = el.value.replace(/\D/g, ''); el.value = digits ? Number(digits).toLocaleString('vi-VN') : ''; };
+    el.onchange = () => { const evId = el.closest('.alloc-row').dataset.alloc; evById(evId).budgetLimit = Number(el.value.replace(/\D/g, '')) || 0; save(); updateAllocSummary(); };
+  });
   document.getElementById('backup').onclick = backup;
   document.getElementById('restore').onchange = restore;
   document.getElementById('wipe').onclick = () => { if (confirm('Xoá TOÀN BỘ dữ liệu trên máy này? Hãy sao lưu trước. Không hoàn tác được.')) { state = seedState(); save(); render(); } };
@@ -726,7 +756,13 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.get
 (async () => {
   try { state = await idbGet(KEY); } catch (e) { console.warn('IDB lỗi, dùng bộ nhớ tạm', e); }
   if (!state) { state = seedState(); save(); }
-  state.tasks.forEach(t => { delete t.startDate; if (t.deadlineMode) { t.fixed = t.deadlineMode === 'fixed'; if (t.fixed) t.daysBefore = null; delete t.deadlineMode; } });
+  state.tasks.forEach(t => {
+    delete t.startDate;
+    if (t.deadlineMode) { t.fixed = t.deadlineMode === 'fixed'; if (t.fixed) t.daysBefore = null; delete t.deadlineMode; }
+    if (t.daysBefore != null && !t.fixed) { const ev = evById(t.eventId); if (ev?.date) t.deadlineDate = addDays(ev.date, -(Number(t.daysBefore) || 0)) || t.deadlineDate; }
+    delete t.daysBefore; delete t.fixed;
+  });
+  state.events.forEach(e => { if (e.budgetLimit == null) e.budgetLimit = 0; });
   if (!state.settings.lastBackup || (Date.now() - (state.settings.lastBackupTs || 0)) > 7 * 86400000) { /* nhắc nhẹ trong Cài đặt, không chặn */ }
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
