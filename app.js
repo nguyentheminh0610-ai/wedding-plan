@@ -173,6 +173,33 @@ function removeWithUndo(arr, id, label) {
   toast(`Đã xoá "${label}"`, () => arr.splice(Math.min(idx, arr.length), 0, item));
 }
 
+// ---------- Confirm / Prompt tự làm ----------
+// window.confirm/prompt bị sandbox của Artifact chặn (im lặng trả về false/null) → phải tự dựng modal.
+function askConfirm(message, onYes, { danger = true, okLabel = 'Xoá' } = {}) {
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal-back" id="confirmBack"><div class="modal" style="max-width:420px">
+    <div class="modal-body" style="padding-top:22px"><p style="margin:0;font-size:.9rem;line-height:1.55">${esc(message)}</p></div>
+    <div class="modal-foot"><div class="right"><button class="btn ghost" id="confirmNo">Huỷ</button><button class="btn ${danger ? 'ghost danger' : 'primary'}" id="confirmYes">${esc(okLabel)}</button></div></div>
+  </div></div>`;
+  const close = () => root.innerHTML = '';
+  document.getElementById('confirmNo').onclick = close;
+  document.getElementById('confirmBack').addEventListener('mousedown', e => { if (e.target.id === 'confirmBack') close(); });
+  document.getElementById('confirmYes').onclick = () => { close(); onYes(); };
+}
+function askPrompt(label, defVal, onOk, { placeholder = '', type = 'text' } = {}) {
+  const root = document.getElementById('modalRoot');
+  root.innerHTML = `<div class="modal-back" id="promptBack"><form class="modal" id="promptForm" style="max-width:420px">
+    <div class="modal-body" style="padding-top:20px"><div class="field"><label>${esc(label)}</label><input type="${type}" id="promptInput" value="${esc(defVal ?? '')}" placeholder="${esc(placeholder)}"></div></div>
+    <div class="modal-foot"><div class="right"><button type="button" class="btn ghost" id="promptCancel">Huỷ</button><button type="submit" class="btn primary">OK</button></div></div>
+  </form></div>`;
+  const close = () => root.innerHTML = '';
+  document.getElementById('promptCancel').onclick = close;
+  document.getElementById('promptBack').addEventListener('mousedown', e => { if (e.target.id === 'promptBack') close(); });
+  const form = document.getElementById('promptForm');
+  form.onsubmit = e => { e.preventDefault(); const v = document.getElementById('promptInput').value; close(); onOk(v); };
+  const inp = document.getElementById('promptInput'); inp.focus(); inp.select();
+}
+
 // ---------- Modal ----------
 function openModal(title, bodyHTML, { onSubmit, onDelete, submitLabel = 'Lưu', wide } = {}) {
   const root = document.getElementById('modalRoot');
@@ -477,12 +504,17 @@ function addTask(evId, raw) {
 function bindPlanList(root) {
   const rerender = () => { save(); render(); };
   // sự kiện: sửa tại chỗ
-  root.querySelectorAll('[data-ev-name]').forEach(h => h.onclick = () => { const ev = evById(h.dataset.evName); const n = prompt('Tên sự kiện:', ev.name); if (n && n.trim()) { ev.name = n.trim(); rerender(); } });
+  root.querySelectorAll('[data-ev-name]').forEach(h => h.onclick = () => { const ev = evById(h.dataset.evName); askPrompt('Tên sự kiện', ev.name, n => { if (n.trim()) { ev.name = n.trim(); rerender(); } }); });
   root.querySelectorAll('[data-ev-date]').forEach(i => i.onchange = () => { evById(i.dataset.evDate).date = i.value; rerender(); });
   root.querySelectorAll('[data-ev-time]').forEach(i => i.onchange = () => { evById(i.dataset.evTime).time = i.value; save(); });
   root.querySelectorAll('[data-ev-loc]').forEach(i => i.onchange = () => { evById(i.dataset.evLoc).location = i.value.trim(); save(); });
   root.querySelectorAll('[data-ev-kind]').forEach(s => s.onclick = () => { const ev = evById(s.dataset.evKind); ev.kind = ev.kind === 'main' ? 'sub' : 'main'; rerender(); });
-  root.querySelectorAll('[data-ev-del]').forEach(b => b.onclick = () => { const ev = evById(b.dataset.evDel); const n = state.tasks.filter(t => t.eventId === ev.id).length; if (n && !confirm(`"${ev.name}" có ${n} việc — việc sẽ chuyển sang "Việc chung". Xoá sự kiện?`)) return; state.tasks.forEach(t => { if (t.eventId === ev.id) t.eventId = null; }); state.expenses.forEach(e => { if (e.eventId === ev.id) e.eventId = null; }); state.guests.forEach(g => { g.eventIds = (g.eventIds || []).filter(x => x !== ev.id); }); removeWithUndo(state.events, ev.id, ev.name); });
+  root.querySelectorAll('[data-ev-del]').forEach(b => b.onclick = () => {
+    const ev = evById(b.dataset.evDel); const n = state.tasks.filter(t => t.eventId === ev.id).length;
+    const doDelete = () => { state.tasks.forEach(t => { if (t.eventId === ev.id) t.eventId = null; }); state.expenses.forEach(e => { if (e.eventId === ev.id) e.eventId = null; }); state.guests.forEach(g => { g.eventIds = (g.eventIds || []).filter(x => x !== ev.id); }); removeWithUndo(state.events, ev.id, ev.name); };
+    if (n) askConfirm(`"${ev.name}" có ${n} việc — việc sẽ chuyển sang "Việc chung". Xoá sự kiện?`, doDelete);
+    else doDelete();
+  });
   const ne = root.querySelector('#newEvName'); if (ne) { ne.onkeydown = e => { if (e.key === 'Enter' && ne.value.trim()) { state.events.push({ id: uid(), name: ne.value.trim(), kind: 'main', date: '', time: '', location: '', order: state.events.length }); addingEvent = false; rerender(); } if (e.key === 'Escape') { addingEvent = false; renderPlanList(); } }; ne.onblur = () => { if (!ne.value.trim()) { addingEvent = false; renderPlanList(); } }; }
   // thêm việc
   root.querySelectorAll('[data-add-for]').forEach(inp => inp.onkeydown = e => {
@@ -501,7 +533,7 @@ function bindPlanList(root) {
       if (f === 'title') { if (v.trim()) { t.title = v.trim(); const m = taskMoney(t); if (m) m.title = t.title; } }
       else if (f === 'deadline') t.deadlineDate = v || '';
       else if (f === 'assigneeId') {
-        if (v === '__new__') { const n = prompt('Tên người phụ trách mới:'); if (n && n.trim()) { const c = { id: uid(), group: 'assignee', label: n.trim(), order: cats('assignee').length }; state.categories.push(c); t.assigneeId = c.id; } else { el.value = t.assigneeId || ''; return; } }
+        if (v === '__new__') { el.value = t.assigneeId || ''; askPrompt('Tên người phụ trách mới', '', n => { if (!n.trim()) return; const c = { id: uid(), group: 'assignee', label: n.trim(), order: cats('assignee').length }; state.categories.push(c); t.assigneeId = c.id; rerender(); }); return; }
         else t.assigneeId = v || null;
       }
       else t[f] = v || null;
@@ -686,7 +718,7 @@ function renderSettings() {
   });
   document.getElementById('backup').onclick = backup;
   document.getElementById('restore').onchange = restore;
-  document.getElementById('wipe').onclick = () => { if (confirm('Xoá TOÀN BỘ dữ liệu trên máy này? Hãy sao lưu trước. Không hoàn tác được.')) { state = seedState(); save(); render(); } };
+  document.getElementById('wipe').onclick = () => askConfirm('Xoá TOÀN BỘ dữ liệu trên máy này? Hãy sao lưu trước. Không hoàn tác được.', () => { state = seedState(); save(); render(); });
   view().querySelectorAll('[data-group]').forEach(card => {
     const g = card.dataset.group;
     const add = () => {
@@ -702,10 +734,12 @@ function renderSettings() {
       const c = catById(row.dataset.cat);
       row.querySelector('[data-del]').onclick = () => removeWithUndo(state.categories, c.id, c.label);
       row.querySelector('[data-ren]').onclick = () => {
-        const nl = prompt('Tên mới:', c.label); if (nl === null) return; if (nl.trim()) c.label = nl.trim();
-        if (g === 'guestGroup') { const ex = prompt('Số khách dự kiến:', c.expected || 0); if (ex !== null) c.expected = Number(ex) || 0; }
-        if (g === 'vendor') { const ph = prompt('SĐT / liên hệ:', c.phone || ''); if (ph !== null) c.phone = ph.trim(); }
-        save(); renderSettings();
+        askPrompt('Tên mới', c.label, nl => {
+          if (nl.trim()) c.label = nl.trim();
+          if (g === 'guestGroup') { askPrompt('Số khách dự kiến', c.expected || 0, ex => { c.expected = Number(ex) || 0; save(); renderSettings(); }, { type: 'number' }); }
+          else if (g === 'vendor') { askPrompt('SĐT / liên hệ', c.phone || '', ph => { c.phone = ph.trim(); save(); renderSettings(); }); }
+          else { save(); renderSettings(); }
+        });
       };
       const move = dir => { const list = cats(g); const i = list.indexOf(c); const j = i + dir; if (j < 0 || j >= list.length) return; list.forEach((x, k) => x.order = k); list[i].order = j; list[j].order = i; save(); renderSettings(); };
       row.querySelector('[data-up]').onclick = () => move(-1);
@@ -722,7 +756,7 @@ function backup() { state.settings.lastBackup = new Date().toLocaleString('vi-VN
 function restore(e) {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
-  r.onload = () => { try { const d = JSON.parse(r.result); if (!d.events || !d.categories) throw new Error('Không đúng định dạng'); if (confirm('Thay toàn bộ dữ liệu hiện tại bằng file này?')) { state = d; save(); render(); toast('Đã nhập dữ liệu'); } } catch (err) { alert('Không đọc được file: ' + err.message); } };
+  r.onload = () => { try { const d = JSON.parse(r.result); if (!d.events || !d.categories) throw new Error('Không đúng định dạng'); askConfirm('Thay toàn bộ dữ liệu hiện tại bằng file này?', () => { state = d; save(); render(); toast('Đã nhập dữ liệu'); }, { okLabel: 'Thay dữ liệu' }); } catch (err) { toast('Không đọc được file: ' + err.message); } };
   r.readAsText(f);
 }
 function exportSummary() {
