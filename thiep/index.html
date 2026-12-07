@@ -1,0 +1,805 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Thiệp cưới online — Lễ ăn hỏi &amp; Lễ cưới">
+<meta name="theme-color" content="#f3e9d8">
+<title>Thiệp cưới Minh &amp; Cô Dâu</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Dancing+Script:wght@500;600;700&family=Be+Vietnam+Pro:wght@300;400;500;600&display=swap">
+<style>
+:root{
+  --kem:#f3e9d8;          /* nền giấy */
+  --kem-sau:#e7d8bd;      /* giấy lớp dưới / bóng */
+  --kem-sang:#fbf5ea;     /* thẻ giấy nổi */
+  --do-do:#78202c;        /* đỏ đô */
+  --do-do-nhat:#9c3b45;
+  --xanh-reu:#4b5a3b;     /* xanh rêu */
+  --xanh-reu-nhat:#6d7d59;
+  --muc:#372b22;          /* mực nâu đen */
+  --muc-nhat:#6b584a;
+  --vang-dong:#b0894e;    /* nhấn kim loại */
+  --vien:rgba(55,43,34,.16);
+  --nen-giay:
+     radial-gradient(120% 90% at 50% -10%, #fbf4e7 0%, rgba(251,244,231,0) 60%),
+     radial-gradient(90% 70% at 100% 110%, #ecdfc8 0%, rgba(236,223,200,0) 55%);
+  --r-nho:3px;
+  --do-bong:0 1px 0 rgba(255,255,255,.6), 0 10px 24px -14px rgba(55,43,34,.45);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;
+  background-color:var(--kem);
+  background-image:var(--nen-giay);
+  color:var(--muc);
+  font-family:"Be Vietnam Pro",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font-weight:300;
+  font-size:16px;
+  line-height:1.65;
+  overflow-x:hidden;
+}
+/* vân giấy: nhiễu SVG nhúng sẵn trong chính nền, không gọi mạng, không chồng lớp fixed */
+body{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E"), var(--nen-giay);
+  background-repeat:repeat,no-repeat;
+  background-size:220px 220px,auto;
+  background-blend-mode:multiply,normal;
+}
+.page{position:relative;z-index:1;width:100%;max-width:560px;margin:0 auto;padding:0 18px 56px}
+
+/* ===== chữ ===== */
+.script{font-family:"Dancing Script","Playfair Display",cursive;font-weight:600;line-height:1.05}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;font-weight:500;margin:0;text-wrap:balance}
+.nhan{
+  font-size:.72rem;font-weight:500;letter-spacing:.26em;text-transform:uppercase;
+  color:var(--xanh-reu);margin:0;
+}
+.nhan-do{color:var(--do-do)}
+.phu{font-size:.9rem;color:var(--muc-nhat)}
+.tabular{font-variant-numeric:tabular-nums}
+
+/* ===== mảnh giấy / thẻ ===== */
+.to-giay{
+  position:relative;background:var(--kem-sang);
+  border:1px solid var(--vien);border-radius:var(--r-nho);
+  box-shadow:var(--do-bong);
+  padding:26px 22px;
+}
+.to-giay::after{ /* mép giấy ngả màu */
+  content:"";position:absolute;inset:0;border-radius:var(--r-nho);pointer-events:none;
+  box-shadow:inset 0 0 26px rgba(176,137,78,.14);
+}
+.bang-dinh{position:absolute;width:86px;height:22px;background:rgba(243,233,216,.72);
+  border-left:1px solid rgba(255,255,255,.5);border-right:1px solid rgba(55,43,34,.07);
+  box-shadow:0 1px 3px rgba(55,43,34,.14);}
+.bang-dinh.tren-trai{top:-10px;left:14px;transform:rotate(-7deg)}
+.bang-dinh.tren-phai{top:-10px;right:14px;transform:rotate(6deg)}
+.nghieng-trai{transform:rotate(-.9deg)}
+.nghieng-phai{transform:rotate(.8deg)}
+
+section{margin-top:40px}
+.giua{text-align:center}
+
+/* ===== 1. mở đầu ===== */
+.mo-dau{padding-top:30px;text-align:center}
+.monogram{position:relative;display:inline-block;padding:14px 10px 6px}
+.monogram .chu{
+  font-family:"Playfair Display",Georgia,serif;font-weight:400;
+  font-size:clamp(68px,22vw,104px);line-height:.9;color:var(--do-do);
+  letter-spacing:-.02em;
+}
+.monogram .amp{
+  font-family:"Dancing Script",cursive;font-size:.42em;color:var(--vang-dong);
+  vertical-align:.55em;margin:0 -.04em;
+}
+.vong-hoa{position:absolute;inset:-18px -26px;z-index:-1;opacity:.9}
+.ten-day{font-size:clamp(34px,11vw,52px);color:var(--muc);margin:6px 0 2px}
+.ngay-lon{
+  margin:18px auto 0;display:inline-flex;align-items:center;gap:14px;
+  border-top:1px solid var(--vien);border-bottom:1px solid var(--vien);padding:10px 4px;
+}
+.ngay-lon b{font-family:"Playfair Display",serif;font-weight:500;font-size:1.55rem;letter-spacing:.02em}
+.ngay-lon span{font-size:.74rem;letter-spacing:.2em;text-transform:uppercase;color:var(--xanh-reu)}
+.nut-nhac{
+  margin-top:22px;display:inline-flex;align-items:center;gap:9px;cursor:pointer;
+  background:transparent;border:1px solid var(--vien);border-radius:999px;
+  padding:7px 15px;color:var(--muc-nhat);font:inherit;font-size:.78rem;letter-spacing:.08em;
+}
+.nut-nhac:hover{border-color:var(--do-do);color:var(--do-do)}
+.nut-nhac .song{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
+.nut-nhac .song i{display:block;width:2px;height:4px;background:currentColor}
+.nut-nhac[aria-pressed="true"] .song i{animation:song 1s ease-in-out infinite}
+.nut-nhac .song i:nth-child(2){animation-delay:.18s}
+.nut-nhac .song i:nth-child(3){animation-delay:.36s}
+@keyframes song{0%,100%{height:4px}50%{height:12px}}
+
+/* ===== 2. thẻ địa điểm ===== */
+.the-dia-diem{display:grid;gap:8px;justify-items:center}
+.ten-noi{font-size:1.3rem;color:var(--do-do)}
+.nut{
+  display:inline-flex;align-items:center;gap:8px;text-decoration:none;cursor:pointer;
+  font:inherit;font-size:.78rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--kem-sang);background:var(--do-do);border:0;border-radius:2px;
+  padding:11px 20px;box-shadow:0 6px 16px -10px rgba(120,32,44,.9);
+}
+.nut:hover{background:var(--do-do-nhat)}
+.nut-vien{background:transparent;color:var(--do-do);border:1px solid var(--do-do);box-shadow:none}
+.nut-vien:hover{background:rgba(120,32,44,.06)}
+
+/* ===== 3. lời mời ===== */
+.khung-moi{position:relative;padding:34px 26px;text-align:center}
+.khung-moi::before{
+  content:"";position:absolute;inset:9px;border:1px solid var(--vang-dong);opacity:.42;
+  border-radius:2px;pointer-events:none;
+}
+.kinh-moi{font-size:1.02rem;color:var(--muc-nhat);margin:0}
+.ten-doi{margin:12px 0 4px}
+.ten-doi .ten{display:block;font-size:clamp(30px,9.5vw,42px);color:var(--do-do)}
+.ten-doi .noi{display:block;font-family:"Playfair Display",serif;font-size:.8rem;letter-spacing:.3em;
+  text-transform:uppercase;color:var(--xanh-reu-nhat);margin:6px 0}
+.trien{
+  position:absolute;right:-14px;bottom:-16px;width:74px;height:74px;border-radius:50%;
+  background:radial-gradient(circle at 34% 30%, #a23543 0%, #78202c 48%, #5c141f 100%);
+  box-shadow:0 8px 18px -8px rgba(92,20,31,.8), inset 0 2px 5px rgba(255,255,255,.22);
+  display:grid;place-items:center;transform:rotate(-8deg);
+  clip-path:polygon(50% 0,68% 6%,84% 4%,94% 20%,100% 38%,95% 57%,99% 74%,83% 86%,66% 95%,50% 100%,33% 95%,17% 88%,4% 76%,0 57%,3% 38%,8% 20%,19% 6%,34% 5%);
+}
+.trien span{font-family:"Dancing Script",cursive;font-weight:700;font-size:1.5rem;color:#f6e3c9;
+  text-shadow:0 1px 1px rgba(0,0,0,.35)}
+
+/* ===== 4. đếm ngược ===== */
+.dem-nguoc{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:16px}
+.o-dem{text-align:center;padding:12px 2px;position:relative}
+.o-dem + .o-dem::before{content:"";position:absolute;left:0;top:18%;height:64%;width:1px;background:var(--vien)}
+.o-dem b{display:block;font-family:"Playfair Display",serif;font-weight:500;font-size:1.85rem;
+  color:var(--do-do);line-height:1.1}
+.o-dem span{font-size:.64rem;letter-spacing:.18em;text-transform:uppercase;color:var(--muc-nhat)}
+.moc-dem{margin-top:6px;font-size:.84rem;color:var(--muc-nhat)}
+
+/* ===== 5. hai khối lễ ===== */
+.khoi-le{position:relative;padding:28px 22px 26px}
+.khoi-le .so-thu-tu{
+  position:absolute;top:-13px;left:50%;transform:translateX(-50%);
+  background:var(--kem-sang);border:1px solid var(--vien);border-radius:999px;
+  padding:3px 13px;font-size:.66rem;letter-spacing:.22em;text-transform:uppercase;color:var(--xanh-reu);
+  white-space:nowrap;
+}
+.khoi-le h2{font-size:1.5rem;color:var(--do-do);letter-spacing:.04em;text-align:center}
+.hang{display:grid;grid-template-columns:84px 1fr;gap:4px 14px;margin-top:18px;align-items:baseline}
+.hang dt{font-size:.68rem;letter-spacing:.17em;text-transform:uppercase;color:var(--xanh-reu);padding-top:4px}
+.hang dd{margin:0;font-weight:400}
+.hang dd .am{color:var(--muc-nhat);font-size:.92em}
+.hang dd b{font-weight:500}
+.chan-khoi{margin-top:20px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+
+/* ===== 6. ảnh ===== */
+.anh-cuoi{
+  position:relative;margin:44px -18px 0;height:min(78vh,540px);
+  background:linear-gradient(150deg,#e3d6bd,#cdbfa4 46%,#b9ac92);
+  display:grid;place-items:center;overflow:hidden;
+}
+.anh-cuoi .ghi-chu{
+  font-size:.74rem;letter-spacing:.2em;text-transform:uppercase;color:rgba(55,43,34,.5);
+  border:1px dashed rgba(55,43,34,.3);padding:10px 16px;background:rgba(251,245,234,.5);
+}
+.anh-cuoi figcaption{
+  position:absolute;left:0;right:0;bottom:0;padding:26px 18px 18px;text-align:center;
+  background:linear-gradient(to top,rgba(55,43,34,.5),rgba(55,43,34,0));
+  color:#fbf5ea;font-family:"Dancing Script",cursive;font-size:1.5rem;
+}
+
+/* ===== 7. lịch trình ===== */
+.lich-trinh{list-style:none;margin:18px 0 0;padding:0}
+.lich-trinh li{display:grid;grid-template-columns:62px 1fr;gap:16px;padding:0 0 18px;position:relative}
+.lich-trinh li::before{
+  content:"";position:absolute;left:69px;top:11px;bottom:-4px;width:1px;background:var(--vien);
+}
+.lich-trinh li:last-child{padding-bottom:0}
+.lich-trinh li:last-child::before{display:none}
+.lich-trinh .gio{font-family:"Playfair Display",serif;font-size:1rem;color:var(--do-do);text-align:right;
+  font-variant-numeric:tabular-nums}
+.lich-trinh .viec{position:relative;padding-left:20px}
+.lich-trinh .viec::before{
+  content:"";position:absolute;left:-4.5px;top:9px;width:9px;height:9px;border-radius:50%;
+  background:var(--kem-sang);border:1.5px solid var(--xanh-reu-nhat);
+}
+.lich-trinh .viec b{display:block;font-weight:500}
+.lich-trinh .viec small{color:var(--muc-nhat)}
+
+/* ===== 8. RSVP ===== */
+.form-rsvp{display:grid;gap:18px;margin-top:20px}
+.o-nhap{display:grid;gap:7px}
+.o-nhap > label{font-size:.68rem;letter-spacing:.17em;text-transform:uppercase;color:var(--xanh-reu)}
+input[type="text"],textarea,select{
+  font:inherit;font-size:1rem;color:var(--muc);background:rgba(243,233,216,.5);
+  border:0;border-bottom:1px solid rgba(55,43,34,.28);border-radius:0;padding:9px 10px;width:100%;
+}
+textarea{min-height:92px;resize:vertical;border:1px solid rgba(55,43,34,.22)}
+input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{
+  outline:2px solid var(--do-do);outline-offset:2px;
+}
+.chon-nhom{display:flex;flex-wrap:wrap;gap:10px}
+.chip{position:relative;flex:1 1 44%}
+.chip input{position:absolute;opacity:0;width:1px;height:1px}
+.chip span{
+  display:block;text-align:center;padding:12px 8px;cursor:pointer;
+  border:1px solid var(--vien);border-radius:2px;background:rgba(243,233,216,.35);
+  font-size:.92rem;
+}
+.chip input:checked + span{border-color:var(--do-do);background:rgba(120,32,44,.09);color:var(--do-do);font-weight:500}
+.chip input:focus-visible + span{outline:2px solid var(--do-do);outline-offset:2px}
+.han-chot{font-size:.84rem;color:var(--do-do);text-align:center;margin:0}
+.loi{color:var(--do-do);font-size:.86rem;margin:0}
+.xong{text-align:center;padding:12px 0}
+.xong .script{font-size:2rem;color:var(--do-do)}
+
+/* ===== 9. hộp mừng cưới ===== */
+.hai-the{display:grid;gap:16px;margin-top:18px}
+.the-nha{padding:22px 18px;text-align:center}
+.the-nha h3{font-size:.74rem;letter-spacing:.24em;text-transform:uppercase;color:var(--do-do);margin-bottom:14px}
+.qr-cho{
+  width:134px;height:134px;margin:0 auto 14px;display:grid;place-items:center;text-align:center;
+  border:1px dashed rgba(55,43,34,.32);background:rgba(243,233,216,.45);
+  font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muc-nhat);padding:8px;
+}
+.dong-tk{display:grid;grid-template-columns:72px 1fr;gap:3px 12px;text-align:left;font-size:.95rem}
+.dong-tk dt{font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--xanh-reu);padding-top:4px}
+.dong-tk dd{margin:0}
+.cho-dien{color:var(--muc-nhat);border-bottom:1px dashed rgba(55,43,34,.35)}
+
+footer{margin-top:48px;text-align:center}
+footer .script{font-size:1.9rem;color:var(--do-do)}
+
+.bang-nhap{
+  position:sticky;top:0;z-index:5;margin:0 -18px 0;padding:7px 18px;text-align:center;
+  background:var(--do-do);color:#f6e8d4;font-size:.72rem;letter-spacing:.1em;
+}
+.toast{
+  position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9;
+  background:var(--muc);color:var(--kem-sang);font-size:.86rem;padding:10px 16px;border-radius:2px;
+  box-shadow:0 10px 24px -12px rgba(0,0,0,.6);max-width:92vw;
+}
+.toast[hidden]{display:none}
+.hoa-ngang{display:block;margin:0 auto;opacity:.85}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (min-width:600px){
+  .page{padding:0 24px 72px}
+  .hai-the{grid-template-columns:1fr 1fr}
+  .anh-cuoi{margin:48px -24px 0;border-radius:2px}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="bang-nhap" id="bangNhap">BẢN NHÁP — dữ liệu còn là mẫu, chưa gửi cho khách</div>
+
+  <!-- 1. MỞ ĐẦU -->
+  <header class="mo-dau">
+    <div class="monogram">
+      <svg class="vong-hoa" viewBox="0 0 260 150" aria-hidden="true">
+        <g fill="none" stroke="#4b5a3b" stroke-width="1.3" stroke-linecap="round">
+          <path d="M34 96c-12-22-6-48 14-62"/>
+          <path d="M226 96c12-22 6-48-14-62"/>
+        </g>
+        <g fill="#6d7d59" opacity=".9">
+          <ellipse cx="30" cy="84" rx="9" ry="4.2" transform="rotate(-28 30 84)"/>
+          <ellipse cx="41" cy="66" rx="8" ry="3.8" transform="rotate(-40 41 66)"/>
+          <ellipse cx="55" cy="48" rx="7" ry="3.4" transform="rotate(-52 55 48)"/>
+          <ellipse cx="230" cy="84" rx="9" ry="4.2" transform="rotate(28 230 84)"/>
+          <ellipse cx="219" cy="66" rx="8" ry="3.8" transform="rotate(40 219 66)"/>
+          <ellipse cx="205" cy="48" rx="7" ry="3.4" transform="rotate(52 205 48)"/>
+        </g>
+        <g fill="#9c3b45" opacity=".85">
+          <circle cx="24" cy="100" r="4.6"/><circle cx="236" cy="100" r="4.6"/>
+          <circle cx="48" cy="38" r="3.4"/><circle cx="212" cy="38" r="3.4"/>
+        </g>
+      </svg>
+      <div class="chu"><span id="chuDau">M</span><span class="amp">&amp;</span><span id="chuSau">C</span></div>
+    </div>
+    <p class="nhan" style="margin-top:4px">Save the date</p>
+    <div class="ten-day script"><span id="tenChuRe">Thế Minh</span> &amp; <span id="tenCoDau">Cô Dâu</span></div>
+    <div class="ngay-lon">
+      <span id="thuNgayCuoi">Chủ Nhật</span>
+      <b class="tabular" id="ngayCuoiDuong">11.04.2027</b>
+      <span id="ngayCuoiAm">5/3 âm lịch</span>
+    </div>
+    <div>
+      <button class="nut-nhac" id="nutNhac" type="button" aria-pressed="false">
+        <span class="song" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span id="nhanNhac">Bật nhạc</span>
+      </button>
+    </div>
+    <audio id="nhacNen" loop preload="none" src="nhac-nen.mp3"></audio>
+  </header>
+
+  <!-- 2. THẺ ĐỊA ĐIỂM -->
+  <section>
+    <div class="to-giay nghieng-trai the-dia-diem">
+      <span class="bang-dinh tren-trai" aria-hidden="true"></span>
+      <span class="bang-dinh tren-phai" aria-hidden="true"></span>
+      <p class="nhan">Hôn lễ được tổ chức tại</p>
+      <h2 class="ten-noi script" id="noiCuoi">Trung tâm tiệc cưới (chờ điền)</h2>
+      <p class="phu" id="diaChiCuoi">Số nhà — đường — phường — quận — tỉnh/thành</p>
+      <p style="margin:8px 0 0"><a class="nut" id="linkMaps" href="#" target="_blank" rel="noopener">Chỉ đường</a></p>
+    </div>
+  </section>
+
+  <!-- 3. LỜI MỜI -->
+  <section>
+    <div class="to-giay nghieng-phai khung-moi">
+      <p class="kinh-moi" id="loiKinhMoi">Trân trọng kính mời quý khách</p>
+      <div class="ten-doi">
+        <span class="ten script" id="moiChuRe">Thế Minh</span>
+        <span class="noi">sánh duyên cùng</span>
+        <span class="ten script" id="moiCoDau">Cô Dâu</span>
+      </div>
+      <p class="phu" style="margin:14px 0 0">tới dự lễ cưới được tổ chức vào</p>
+      <p style="margin:2px 0 0"><b id="gioCuoi">11 giờ 00</b> · <span id="ngayMoi">Chủ Nhật 11/04/2027</span></p>
+      <div class="trien" aria-hidden="true"><span id="trienChu">M&amp;C</span></div>
+    </div>
+  </section>
+
+  <!-- 4. ĐẾM NGƯỢC -->
+  <section class="giua">
+    <p class="nhan nhan-do" id="nhanDem">Còn bao lâu nữa</p>
+    <div class="dem-nguoc" id="demNguoc">
+      <div class="o-dem"><b class="tabular">—</b><span>Ngày</span></div>
+      <div class="o-dem"><b class="tabular">—</b><span>Giờ</span></div>
+      <div class="o-dem"><b class="tabular">—</b><span>Phút</span></div>
+      <div class="o-dem"><b class="tabular">—</b><span>Giây</span></div>
+    </div>
+    <p class="moc-dem" id="mocDem">&nbsp;</p>
+  </section>
+
+  <!-- 5. HAI KHỐI LỄ -->
+  <section id="khoiLe"></section>
+
+  <!-- 6. ẢNH CƯỚI -->
+  <figure class="anh-cuoi">
+    <span class="ghi-chu">Ảnh cưới toàn màn hình — chờ ảnh thật</span>
+    <figcaption id="chuThichAnh">Hẹn gặp quý khách ngày vui của chúng tôi</figcaption>
+  </figure>
+
+  <!-- 7. LỊCH TRÌNH -->
+  <section>
+    <div class="giua">
+      <p class="nhan nhan-do">Lịch trình ngày cưới</p>
+      <h2 style="font-size:1.35rem;margin-top:6px" id="tieuDeLichTrinh">Chủ Nhật 11/04/2027</h2>
+    </div>
+    <ol class="lich-trinh" id="lichTrinh"></ol>
+  </section>
+
+  <!-- 8. RSVP -->
+  <section>
+    <div class="to-giay nghieng-trai">
+      <span class="bang-dinh tren-phai" aria-hidden="true"></span>
+      <div class="giua">
+        <p class="nhan nhan-do">Xác nhận tham dự</p>
+        <h2 style="font-size:1.3rem;margin-top:6px">Quý khách có tới chung vui được không?</h2>
+      </div>
+      <form class="form-rsvp" id="formRsvp" novalidate>
+        <div class="o-nhap">
+          <label for="rsvpTen">Tên quý khách</label>
+          <input type="text" id="rsvpTen" name="ten" autocomplete="name" maxlength="80" placeholder="Nguyễn Văn A" required>
+        </div>
+        <div class="o-nhap">
+          <span class="nhan" style="letter-spacing:.17em">Quý khách sẽ</span>
+          <div class="chon-nhom">
+            <label class="chip"><input type="radio" name="traLoi" value="se_den" checked><span>Sẽ đến</span></label>
+            <label class="chip"><input type="radio" name="traLoi" value="khong_den"><span>Không thể đến</span></label>
+          </div>
+        </div>
+        <div class="o-nhap" id="nhomLe">
+          <span class="nhan" style="letter-spacing:.17em">Dự lễ nào</span>
+          <div class="chon-nhom">
+            <label class="chip"><input type="checkbox" name="le" value="an_hoi"><span>Lễ ăn hỏi</span></label>
+            <label class="chip"><input type="checkbox" name="le" value="cuoi" checked><span>Lễ cưới</span></label>
+          </div>
+        </div>
+        <div class="o-nhap" id="oSoKhach">
+          <label for="rsvpSoKhach">Số khách tham dự (kể cả người đi cùng)</label>
+          <select id="rsvpSoKhach" name="soKhach">
+            <option value="1" selected>1 người</option><option value="2">2 người</option>
+            <option value="3">3 người</option><option value="4">4 người</option>
+            <option value="5">5 người</option><option value="6">6 người</option>
+            <option value="7">7 người</option><option value="8">8 người</option>
+            <option value="9">9 người</option><option value="10">10 người trở lên</option>
+          </select>
+        </div>
+        <div class="o-nhap">
+          <label for="rsvpLoiNhan">Lời nhắn gửi cô dâu chú rể</label>
+          <textarea id="rsvpLoiNhan" name="loiNhan" maxlength="600" placeholder="Chúc hai bạn trăm năm hạnh phúc…"></textarea>
+        </div>
+        <p class="loi" id="loiRsvp" hidden></p>
+        <p style="margin:0;text-align:center">
+          <button class="nut" type="submit" id="nutGui">Gửi xác nhận</button>
+        </p>
+        <p class="han-chot">Xin quý khách xác nhận trước ngày <b id="hanChot">25/03/2027</b></p>
+      </form>
+      <div class="xong" id="xongRsvp" hidden>
+        <p class="script">Cảm ơn quý khách!</p>
+        <p class="phu" id="xongChiTiet"></p>
+        <p><button class="nut nut-vien" type="button" id="suaLaiRsvp">Sửa lại xác nhận</button></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9. HỘP MỪNG CƯỚI -->
+  <section>
+    <div class="giua">
+      <p class="nhan nhan-do">Hộp mừng cưới</p>
+      <h2 style="font-size:1.3rem;margin-top:6px">Gửi lời chúc tới hai gia đình</h2>
+      <p class="phu" style="margin-top:6px">Sự hiện diện của quý khách đã là niềm vui lớn nhất. Nếu ở xa không tới được, quý khách có thể gửi lời chúc qua đây.</p>
+    </div>
+    <div class="hai-the">
+      <div class="to-giay the-nha nghieng-trai">
+        <h3>Nhà trai</h3>
+        <div class="qr-cho">Mã QR chuyển khoản<br>chờ điền</div>
+        <dl class="dong-tk">
+          <dt>Chủ TK</dt><dd class="cho-dien">chờ điền</dd>
+          <dt>Số TK</dt><dd class="cho-dien tabular">chờ điền</dd>
+          <dt>Ngân hàng</dt><dd class="cho-dien">chờ điền</dd>
+        </dl>
+      </div>
+      <div class="to-giay the-nha nghieng-phai">
+        <h3>Nhà gái</h3>
+        <div class="qr-cho">Mã QR chuyển khoản<br>chờ điền</div>
+        <dl class="dong-tk">
+          <dt>Chủ TK</dt><dd class="cho-dien">chờ điền</dd>
+          <dt>Số TK</dt><dd class="cho-dien tabular">chờ điền</dd>
+          <dt>Ngân hàng</dt><dd class="cho-dien">chờ điền</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <svg class="hoa-ngang" width="120" height="22" viewBox="0 0 120 22" aria-hidden="true">
+      <path d="M8 11h38M74 11h38" stroke="#b0894e" stroke-width="1" opacity=".7"/>
+      <g fill="#78202c"><circle cx="60" cy="11" r="3.4"/></g>
+      <g fill="#6d7d59">
+        <ellipse cx="51" cy="11" rx="6" ry="2.6"/><ellipse cx="69" cy="11" rx="6" ry="2.6"/>
+      </g>
+    </svg>
+    <p class="script" style="margin:14px 0 2px"><span id="footerTen">Thế Minh &amp; Cô Dâu</span></p>
+    <p class="nhan" id="footerNgay">11 · 04 · 2027</p>
+  </footer>
+</div>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+/* =======================================================================
+   CẤU HÌNH — sửa hết ở khối này, không cần chạm phần dưới
+   ======================================================================= */
+const CONFIG = {
+  draft: true,                       // true = hiện băng "BẢN NHÁP". Gửi khách thì đổi false.
+  chuRe:  { ten: "Thế Minh",  chuDau: "M" },
+  coDau:  { ten: "Cô Dâu",    chuDau: "C" },   // ← điền tên cô dâu + chữ đầu
+  // Nơi nhận RSVP. Để "" là chế độ xem thử (chỉ lưu trong máy khách, không gửi đi đâu).
+  // Điền URL Google Apps Script (xem README.md) để lưu thật vào Google Sheet.
+  rsvpEndpoint: "",
+  hanChotRsvp: "2027-03-25",
+  nhac: "nhac-nen.mp3",              // đặt file nhạc cùng thư mục, hoặc để ""
+  leChinh: "cuoi",                    // lễ dùng cho phần mở đầu / lời mời
+  le: [
+    {
+      key: "an_hoi",
+      ten: "Lễ ăn hỏi",
+      thuTu: "Lễ thứ nhất",
+      ngay: "2027-03-20",            // dương lịch, YYYY-MM-DD
+      gio: "09:00",
+      gioChu: "9 giờ 00 sáng",
+      noi: "Nhà gái (chờ điền tên)",
+      diaChi: "Số nhà — đường — phường — quận — tỉnh/thành",
+      maps: ""                        // dán link Google Maps; để "" thì tự tạo link tìm theo địa chỉ
+    },
+    {
+      key: "cuoi",
+      ten: "Lễ cưới",
+      thuTu: "Lễ thứ hai",
+      ngay: "2027-04-11",
+      gio: "11:00",
+      gioChu: "11 giờ 00",
+      noi: "Trung tâm tiệc cưới (chờ điền)",
+      diaChi: "Số nhà — đường — phường — quận — tỉnh/thành",
+      maps: ""
+    }
+  ],
+  lichTrinh: [                        // dữ liệu mẫu — anh điền lại sau
+    { gio: "08:00", viec: "Nhà trai xuất phát",     ghi: "Xe đón họ nhà trai tại nhà riêng" },
+    { gio: "09:30", viec: "Lễ xin dâu tại nhà gái", ghi: "Hai họ gặp mặt, trao của hồi môn" },
+    { gio: "10:30", viec: "Lễ gia tiên nhà trai",   ghi: "Cô dâu chú rể làm lễ trước gia tiên" },
+    { gio: "11:30", viec: "Khai tiệc",              ghi: "Đón khách, mời rượu, chụp ảnh cùng hai họ" },
+    { gio: "13:30", viec: "Cảm ơn và tiễn khách",   ghi: "" }
+  ]
+};
+
+/* =======================================================================
+   ÂM LỊCH VIỆT NAM — thuật toán Hồ Ngọc Đức, múi giờ UTC+7, tính ngay tại máy
+   (không gọi API, không dùng lịch Trung Quốc UTC+8 để tránh lệch ngày)
+   ======================================================================= */
+const TZ = 7, PI = Math.PI;
+function jdFromDate(dd, mm, yy) {
+  const a = Math.floor((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3;
+  let jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4)
+         - Math.floor(y / 100) + Math.floor(y / 400) - 32045;
+  if (jd < 2299161) jd = dd + Math.floor((153 * m + 2) / 5) + 365 * y + Math.floor(y / 4) - 32083;
+  return jd;
+}
+function newMoon(k) {
+  const T = k / 1236.85, T2 = T * T, T3 = T2 * T, dr = PI / 180;
+  let Jd1 = 2415020.76993 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3;
+  Jd1 += 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr);
+  const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3;
+  const Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3;
+  const F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+  let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M);
+  C1 = C1 - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr);
+  C1 = C1 - 0.0004 * Math.sin(dr * 3 * Mpr);
+  C1 = C1 + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr));
+  C1 = C1 - 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M));
+  C1 = C1 - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr));
+  C1 = C1 + 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+  const deltat = T < -11
+    ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3
+    : -0.000278 + 0.000265 * T + 0.000262 * T2;
+  return Jd1 + C1 - deltat;
+}
+function sunLongitude(jdn) {
+  const T = (jdn - 2451545.0) / 36525, T2 = T * T, dr = PI / 180;
+  const M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2;
+  const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2;
+  let DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M);
+  DL += (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M);
+  let L = (L0 + DL) * dr;
+  L = L - PI * 2 * Math.floor(L / (PI * 2));
+  return L;
+}
+const getSunLongitude = (dayNumber, tz) => Math.floor(sunLongitude(dayNumber - 0.5 - tz / 24) / PI * 6);
+const getNewMoonDay = (k, tz) => Math.floor(newMoon(k) + 0.5 + tz / 24);
+function getLunarMonth11(yy, tz) {
+  const off = jdFromDate(31, 12, yy) - 2415021;
+  const k = Math.floor(off / 29.530588853);
+  let nm = getNewMoonDay(k, tz);
+  if (getSunLongitude(nm, tz) >= 9) nm = getNewMoonDay(k - 1, tz);
+  return nm;
+}
+function getLeapMonthOffset(a11, tz) {
+  const k = Math.floor((a11 - 2415021.076998695) / 29.530588853 + 0.5);
+  let last, i = 1, arc = getSunLongitude(getNewMoonDay(k + i, tz), tz);
+  do { last = arc; i++; arc = getSunLongitude(getNewMoonDay(k + i, tz), tz); }
+  while (arc !== last && i < 14);
+  return i - 1;
+}
+function solar2Lunar(dd, mm, yy, tz = TZ) {
+  const dayNumber = jdFromDate(dd, mm, yy);
+  const k = Math.floor((dayNumber - 2415021.076998695) / 29.530588853);
+  let monthStart = getNewMoonDay(k + 1, tz);
+  if (monthStart > dayNumber) monthStart = getNewMoonDay(k, tz);
+  let a11 = getLunarMonth11(yy, tz), b11 = a11, lunarYear;
+  if (a11 >= monthStart) { lunarYear = yy; a11 = getLunarMonth11(yy - 1, tz); }
+  else { lunarYear = yy + 1; b11 = getLunarMonth11(yy + 1, tz); }
+  const lunarDay = dayNumber - monthStart + 1;
+  const diff = Math.floor((monthStart - a11) / 29);
+  let lunarLeap = 0, lunarMonth = diff + 11;
+  if (b11 - a11 > 365) {
+    const leapOff = getLeapMonthOffset(a11, tz);
+    if (diff >= leapOff) { lunarMonth = diff + 10; if (diff === leapOff) lunarLeap = 1; }
+  }
+  if (lunarMonth > 12) lunarMonth -= 12;
+  if (lunarMonth >= 11 && diff < 4) lunarYear--;
+  return { ngay: lunarDay, thang: lunarMonth, nam: lunarYear, nhuan: lunarLeap };
+}
+const CAN = ["Giáp","Ất","Bính","Đinh","Mậu","Kỷ","Canh","Tân","Nhâm","Quý"];
+const CHI = ["Tý","Sửu","Dần","Mão","Thìn","Tỵ","Ngọ","Mùi","Thân","Dậu","Tuất","Hợi"];
+const canChi = (namAm) => CAN[(namAm + 6) % 10] + " " + CHI[(namAm + 8) % 12];
+
+/* ======================= tiện ích ngày tháng ======================= */
+const THU = ["Chủ Nhật","Thứ Hai","Thứ Ba","Thứ Tư","Thứ Năm","Thứ Sáu","Thứ Bảy"];
+const hai = (n) => String(n).padStart(2, "0");
+function phanTich(ngayISO, gio) {
+  const [y, m, d] = ngayISO.split("-").map(Number);
+  const [gi, ph] = (gio || "00:00").split(":").map(Number);
+  const am = solar2Lunar(d, m, y);
+  return {
+    y, m, d,
+    thu: THU[new Date(y, m - 1, d).getDay()],
+    duong: hai(d) + "/" + hai(m) + "/" + y,
+    duongCham: hai(d) + "." + hai(m) + "." + y,
+    am: am.ngay + "/" + am.thang + (am.nhuan ? " nhuận" : "") + " âm lịch",
+    amDay: "Tức ngày " + am.ngay + " tháng " + am.thang + (am.nhuan ? " nhuận" : "") +
+           " năm " + canChi(am.nam),
+    // mốc thời gian theo giờ Việt Nam, không phụ thuộc máy khách đặt múi giờ nào
+    moc: Date.UTC(y, m - 1, d, gi, ph) - TZ * 3600 * 1000
+  };
+}
+
+/* ======================= dựng trang ======================= */
+const $ = (id) => document.getElementById(id);
+const dat = (id, text) => { const el = $(id); if (el) el.textContent = text; };
+
+const LE = CONFIG.le.map((l) => Object.assign({}, l, phanTich(l.ngay, l.gio)));
+const leChinh = LE.find((l) => l.key === CONFIG.leChinh) || LE[LE.length - 1];
+const tenChuRe = CONFIG.chuRe.ten, tenCoDau = CONFIG.coDau.ten;
+
+if (!CONFIG.draft) $("bangNhap").remove();
+
+dat("chuDau", CONFIG.chuRe.chuDau); dat("chuSau", CONFIG.coDau.chuDau);
+dat("trienChu", CONFIG.chuRe.chuDau + "&" + CONFIG.coDau.chuDau);
+dat("tenChuRe", tenChuRe); dat("tenCoDau", tenCoDau);
+dat("moiChuRe", tenChuRe);  dat("moiCoDau", tenCoDau);
+dat("footerTen", tenChuRe + " & " + tenCoDau);
+dat("footerNgay", hai(leChinh.d) + " · " + hai(leChinh.m) + " · " + leChinh.y);
+dat("thuNgayCuoi", leChinh.thu); dat("ngayCuoiDuong", leChinh.duongCham);
+dat("ngayCuoiAm", leChinh.am);
+dat("noiCuoi", leChinh.noi); dat("diaChiCuoi", leChinh.diaChi);
+dat("gioCuoi", leChinh.gioChu); dat("ngayMoi", leChinh.thu + " " + leChinh.duong);
+dat("tieuDeLichTrinh", leChinh.thu + " " + leChinh.duong + " (" + leChinh.am + ")");
+
+const linkChiDuong = (l) => l.maps ||
+  ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(l.noi + " " + l.diaChi));
+$("linkMaps").href = linkChiDuong(leChinh);
+
+/* ---- khối 2 lễ ---- */
+$("khoiLe").innerHTML = LE.map((l, i) => `
+  <div class="to-giay khoi-le ${i % 2 ? "nghieng-phai" : "nghieng-trai"}" style="margin-top:${i ? 26 : 0}px">
+    <span class="so-thu-tu">${l.thuTu}</span>
+    <h2>${l.ten.toUpperCase()}</h2>
+    <dl class="hang">
+      <dt>Thời gian</dt>
+      <dd><b>${l.thu}, ${l.gioChu}</b><br>${l.duong} <span class="am">(${l.am})</span>
+          <br><span class="am">${l.amDay}</span></dd>
+      <dt>Địa điểm</dt>
+      <dd><b>${l.noi}</b><br><span class="am">${l.diaChi}</span></dd>
+    </dl>
+    <div class="chan-khoi">
+      <a class="nut nut-vien" href="${linkChiDuong(l)}" target="_blank" rel="noopener">Chỉ đường</a>
+    </div>
+  </div>`).join("");
+
+/* ---- lịch trình ---- */
+$("lichTrinh").innerHTML = CONFIG.lichTrinh.map((m) => `
+  <li><span class="gio tabular">${m.gio}</span>
+      <span class="viec"><b>${m.viec}</b>${m.ghi ? `<small>${m.ghi}</small>` : ""}</span></li>`).join("");
+
+/* ---- hạn chót RSVP ---- */
+const hc = phanTich(CONFIG.hanChotRsvp, "23:59");
+dat("hanChot", hc.duong);
+
+/* ======================= cá nhân hoá theo link ======================= */
+/* ?ten=Nguyễn%20Văn%20A  → "Trân trọng kính mời anh/chị Nguyễn Văn A"
+   ?kinh=Hai%20bác       → đổi cách gọi;  ?id=KH001 → mã khách để đối chiếu danh sách */
+const qs = new URLSearchParams(location.search);
+const sach = (s, max) => (s || "").replace(/[<>]/g, "").trim().slice(0, max || 80);
+const tenKhach = sach(qs.get("ten"));
+const cachGoi = sach(qs.get("kinh"), 24) || "anh/chị";
+const maKhach = sach(qs.get("id"), 40);
+if (tenKhach) {
+  $("loiKinhMoi").textContent = "Trân trọng kính mời " + cachGoi + " " + tenKhach;
+  $("rsvpTen").value = tenKhach;
+}
+
+/* ======================= đếm ngược ======================= */
+const moc = LE.slice().sort((a, b) => a.moc - b.moc);
+let dongHo;
+function veDemNguoc() {
+  const now = Date.now();
+  const toi = moc.find((l) => l.moc + 6 * 3600 * 1000 > now);   // còn trong ngày lễ thì vẫn đếm
+  const o = $("demNguoc").children;
+  if (!toi) {
+    $("nhanDem").textContent = "Cảm ơn quý khách đã tới chung vui";
+    $("demNguoc").hidden = true;
+    $("mocDem").textContent = "Hai lễ đã diễn ra xong.";
+    clearInterval(dongHo);
+    return;
+  }
+  $("nhanDem").textContent = "Còn bao lâu nữa tới " + toi.ten.toLowerCase();
+  $("mocDem").textContent = toi.thu + " " + toi.duong + " · " + toi.gioChu + " · " + toi.noi;
+  let con = Math.max(0, Math.floor((toi.moc - now) / 1000));
+  const ngay = Math.floor(con / 86400); con -= ngay * 86400;
+  const gio = Math.floor(con / 3600);  con -= gio * 3600;
+  const phut = Math.floor(con / 60);   const giay = con - phut * 60;
+  [ngay, gio, phut, giay].forEach((v, i) => { o[i].firstElementChild.textContent = v; });
+}
+veDemNguoc();
+dongHo = setInterval(veDemNguoc, 1000);
+
+/* ======================= nhạc nền ======================= */
+const toast = (msg) => {
+  const t = $("toast"); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast._h); toast._h = setTimeout(() => { t.hidden = true; }, 4000);
+};
+const nhac = $("nhacNen"), nutNhac = $("nutNhac");
+if (!CONFIG.nhac) { nutNhac.remove(); } else {
+  nhac.src = CONFIG.nhac;
+  nutNhac.addEventListener("click", async () => {
+    try {
+      if (nhac.paused) {
+        await nhac.play();
+        nutNhac.setAttribute("aria-pressed", "true"); dat("nhanNhac", "Tắt nhạc");
+      } else {
+        nhac.pause();
+        nutNhac.setAttribute("aria-pressed", "false"); dat("nhanNhac", "Bật nhạc");
+      }
+    } catch (e) {
+      nutNhac.setAttribute("aria-pressed", "false"); dat("nhanNhac", "Bật nhạc");
+      toast("Chưa có file nhạc nền — đặt file " + CONFIG.nhac + " cùng thư mục là nghe được.");
+    }
+  });
+}
+
+/* ======================= RSVP ======================= */
+const KHOA = "rsvp-thiep-cuoi";
+const form = $("formRsvp"), xong = $("xongRsvp"), loi = $("loiRsvp");
+
+function doiTheoTraLoi() {
+  const den = form.traLoi.value === "se_den";
+  $("oSoKhach").hidden = !den;
+  $("nhomLe").hidden = !den;
+}
+form.querySelectorAll('[name="traLoi"]').forEach((r) => r.addEventListener("change", doiTheoTraLoi));
+doiTheoTraLoi();
+
+function moTa(d) {
+  if (d.traLoi !== "se_den") return "Đã ghi nhận: quý khách không tới dự được. Hẹn gặp dịp khác!";
+  const ten = d.le.map((k) => (LE.find((l) => l.key === k) || {}).ten || k);
+  return "Đã ghi nhận: " + d.soKhach + " người · " + (ten.join(" và ") || "lễ cưới") + ".";
+}
+function hienXong(d) {
+  form.hidden = true; xong.hidden = false;
+  $("xongChiTiet").textContent = moTa(d);
+}
+try {
+  const cu = JSON.parse(localStorage.getItem(KHOA) || "null");
+  if (cu) hienXong(cu);
+} catch (e) { /* bỏ qua */ }
+
+$("suaLaiRsvp").addEventListener("click", () => { xong.hidden = true; form.hidden = false; });
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  loi.hidden = true;
+  const ten = $("rsvpTen").value.trim();
+  if (ten.length < 2) { loi.textContent = "Quý khách cho biết tên để shop ghi vào danh sách nhé."; loi.hidden = false; $("rsvpTen").focus(); return; }
+  const den = form.traLoi.value === "se_den";
+  const le = den ? Array.from(form.querySelectorAll('[name="le"]:checked')).map((i) => i.value) : [];
+  if (den && le.length === 0) { loi.textContent = "Quý khách chọn giúp sẽ dự lễ nào ạ."; loi.hidden = false; return; }
+  const dulieu = {
+    ten, maKhach,
+    traLoi: form.traLoi.value,
+    soKhach: den ? Number($("rsvpSoKhach").value) : 0,
+    le,
+    loiNhan: $("rsvpLoiNhan").value.trim(),
+    guiLuc: new Date().toISOString(),
+    nguon: location.href.slice(0, 300)
+  };
+  const nut = $("nutGui"); nut.disabled = true; nut.textContent = "Đang gửi…";
+  try { localStorage.setItem(KHOA, JSON.stringify(dulieu)); } catch (err) { /* bỏ qua */ }
+  if (CONFIG.rsvpEndpoint) {
+    try {
+      await fetch(CONFIG.rsvpEndpoint, {
+        method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(dulieu)
+      });
+    } catch (err) {
+      nut.disabled = false; nut.textContent = "Gửi xác nhận";
+      loi.textContent = "Mạng đang chập chờn, quý khách bấm gửi lại giúp ạ.";
+      loi.hidden = false;
+      return;
+    }
+  } else {
+    toast("Bản xem thử: xác nhận chỉ lưu trong máy, chưa gửi đi đâu.");
+  }
+  nut.disabled = false; nut.textContent = "Gửi xác nhận";
+  hienXong(dulieu);
+});
+</script>
+</body>
+</html>
