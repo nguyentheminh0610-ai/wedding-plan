@@ -36,7 +36,21 @@ function toISO(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padS
 function parseISO(s) { if (!s) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); }
 function addDays(iso, n) { const d = parseISO(iso); if (!d) return null; d.setDate(d.getDate() + n); return toISO(d); }
 function daysDiff(a, b) { const da = parseISO(a), db = parseISO(b); if (!da || !db) return null; return Math.round((db - da) / 86400000); }
-function fmtD(iso, withYear) { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return withYear ? `${d}/${m}/${y}` : `${d}/${m}`; }
+function fmtD(iso, withYear) { if (!iso) return '—'; const [y, m, d] = iso.split('-'); const sol = withYear ? `${d}/${m}/${y}` : `${d}/${m}`; const lu = lunarShort(iso); return lu ? `${sol} (${lu})` : sol; }
+// ---------- Âm lịch (thuật toán Hồ Ngọc Đức, GMT+7) ----------
+function _lunarINT(d) { return Math.floor(d); }
+function _jdFromDate(dd, mm, yy) { const a = _lunarINT((14 - mm) / 12); const y = yy + 4800 - a; const m = mm + 12 * a - 3; let jd = dd + _lunarINT((153 * m + 2) / 5) + 365 * y + _lunarINT(y / 4) - _lunarINT(y / 100) + _lunarINT(y / 400) - 32045; if (jd < 2299161) jd = dd + _lunarINT((153 * m + 2) / 5) + 365 * y + _lunarINT(y / 4) - 32083; return jd; }
+function _getNewMoonDay(k, tz) { const T = k / 1236.85, T2 = T * T, T3 = T2 * T, dr = Math.PI / 180; let Jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3; Jd1 = Jd1 + 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr); const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3; const Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3; const F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3; let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M); C1 = C1 - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr); C1 = C1 - 0.0004 * Math.sin(dr * 3 * Mpr); C1 = C1 + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr)); C1 = C1 - 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M)); C1 = C1 - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr)); C1 = C1 + 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M)); let deltat; if (T < -11) deltat = 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3; else deltat = -0.000278 + 0.000265 * T + 0.000262 * T2; return _lunarINT(Jd1 + C1 - deltat + 0.5 + tz / 24); }
+function _getSunLongitude(jdn, tz) { const T = (jdn - 2451545.5 - tz / 24) / 36525, T2 = T * T, dr = Math.PI / 180; const M = 357.52910 + 35999.05030 * T - 0.0001559 * T2 - 0.00000048 * T * T2; const L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2; let DL = (1.914600 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M); DL = DL + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.000290 * Math.sin(dr * 3 * M); let L = L0 + DL; L = L * dr; L = L - Math.PI * 2 * _lunarINT(L / (Math.PI * 2)); return _lunarINT(L / Math.PI * 6); }
+function _getLunarMonth11(yy, tz) { const off = _jdFromDate(31, 12, yy) - 2415021; const k = _lunarINT(off / 29.530588853); let nm = _getNewMoonDay(k, tz); if (_getSunLongitude(nm, tz) >= 9) nm = _getNewMoonDay(k - 1, tz); return nm; }
+function _getLeapMonthOffset(a11, tz) { const k = _lunarINT((a11 - 2415021.076998695) / 29.530588853 + 0.5); let last = 0, i = 1, arc = _getSunLongitude(_getNewMoonDay(k + i, tz), tz); do { last = arc; i++; arc = _getSunLongitude(_getNewMoonDay(k + i, tz), tz); } while (arc !== last && i < 14); return i - 1; }
+function convertSolar2Lunar(dd, mm, yy, tz) { const dayNumber = _jdFromDate(dd, mm, yy); const k = _lunarINT((dayNumber - 2415021.076998695) / 29.530588853); let monthStart = _getNewMoonDay(k + 1, tz); if (monthStart > dayNumber) monthStart = _getNewMoonDay(k, tz); let a11 = _getLunarMonth11(yy, tz), b11 = a11, lunarYear; if (a11 >= monthStart) { lunarYear = yy; a11 = _getLunarMonth11(yy - 1, tz); } else { lunarYear = yy + 1; b11 = _getLunarMonth11(yy + 1, tz); } const lunarDay = dayNumber - monthStart + 1; const diff = _lunarINT((monthStart - a11) / 29); let lunarLeap = 0, lunarMonth = diff + 11; if (b11 - a11 > 365) { const leapMonthDiff = _getLeapMonthOffset(a11, tz); if (diff >= leapMonthDiff) { lunarMonth = diff + 10; if (diff === leapMonthDiff) lunarLeap = 1; } } if (lunarMonth > 12) lunarMonth = lunarMonth - 12; if (lunarMonth >= 11 && diff < 4) lunarYear -= 1; return { day: lunarDay, month: lunarMonth, year: lunarYear, leap: lunarLeap }; }
+function solar2lunar(iso) { if (!iso) return null; const p = iso.split('-').map(Number); if (p.length < 3 || !p[0]) return null; return convertSolar2Lunar(p[2], p[1], p[0], 7); }
+function lunarShort(iso) { const l = solar2lunar(iso); return l ? `ÂL ${l.day}/${l.month}${l.leap ? 'N' : ''}` : ''; }
+function lunarFull(iso) { const l = solar2lunar(iso); return l ? `ÂL ${l.day}/${l.month}${l.leap ? ' nhuận' : ''}/${l.year}` : ''; }
+function fmtDs(iso, withYear) { if (!iso) return '—'; const [y, m, d] = iso.split('-'); return withYear ? `${d}/${m}/${y}` : `${d}/${m}`; }
+function dateField(html, iso) { return `<span class="date-wrap">${html}<span class="luna">${lunarShort(iso)}</span></span>`; }
+
 const fmtMoney = n => (Number(n) || 0).toLocaleString('vi-VN') + ' ₫';
 const fmtTr = n => { const v = (Number(n) || 0) / 1e6; return (Number.isInteger(v) ? v : v.toFixed(1).replace('.0', '')) + 'tr'; };
 const sum = (arr, f) => arr.reduce((s, x) => s + (Number(f ? f(x) : x) || 0), 0);
@@ -85,6 +99,8 @@ const catLabel = id => catById(id)?.label || '—';
 const evById = id => state.events.find(e => e.id === id);
 // Sự kiện xếp theo ngày (chưa có ngày thì xuống cuối), cùng ngày thì theo thứ tự thêm
 const sortedEvents = () => [...state.events].sort((a, b) => ((a.date || '9999') + (a.time || '')).localeCompare((b.date || '9999') + (b.time || '')) || byOrder(a, b));
+// Sự kiện khách mời được chọn dự — bỏ các sự kiện riêng của cô dâu chú rể (coupleOnly)
+const guestEvents = () => sortedEvents().filter(e => !e.coupleOnly);
 
 // Ngày việc: để trống → tự động lấy đúng ngày của sự kiện (đổi ngày lễ thì việc đổi theo).
 // Chọn ngày riêng → khoá cố định ngày đó, không đổi theo sự kiện nữa.
@@ -252,7 +268,7 @@ function openModal(title, bodyHTML, { onSubmit, onDelete, submitLabel = 'Lưu', 
 const F = {
   text: (name, label, val = '', ph = '', cls = '') => `<div class="field ${cls}"><label>${label}</label><input type="text" name="${name}" value="${esc(val)}" placeholder="${esc(ph)}"></div>`,
   num: (name, label, val = '', cls = '') => `<div class="field ${cls}"><label>${label}</label><input type="number" name="${name}" value="${esc(val)}" min="0" step="1"></div>`,
-  date: (name, label, val = '', cls = '') => `<div class="field ${cls}"><label>${label}</label><input type="date" name="${name}" value="${esc(val)}"></div>`,
+  date: (name, label, val = '', cls = '') => `<div class="field ${cls}"><label>${label}</label>${dateField(`<input type="date" name="${name}" value="${esc(val)}">`, val)}</div>`,
   time: (name, label, val = '', cls = '') => `<div class="field ${cls}"><label>${label}</label><input type="time" name="${name}" value="${esc(val)}"></div>`,
   area: (name, label, val = '', cls = 'full') => `<div class="field ${cls}"><label>${label}</label><textarea name="${name}">${esc(val)}</textarea></div>`,
   select: (name, label, opts, val, cls = '') => `<div class="field ${cls}"><label>${label}</label><select name="${name}">${opts.map(o => `<option value="${esc(o[0])}" ${o[0] === val ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select></div>`,
@@ -288,11 +304,11 @@ function expenseForm(x, defaults = {}) {
   form.querySelector('#addInst').onclick = () => form.querySelector('#instList').insertAdjacentHTML('beforeend', instRow({ id: uid(), label: '', amount: '', dueDate: '', paid: false }));
   form.querySelector('#instList').addEventListener('click', e => { if (e.target.dataset.rm) e.target.closest('.il').remove(); });
 }
-const instRow = i => `<div class="il" data-id="${i.id}"><input type="text" data-f="label" value="${esc(i.label)}" placeholder="Cọc"><input type="number" data-f="amount" value="${esc(i.amount)}" min="0"><input type="date" data-f="due" value="${esc(i.dueDate || '')}"><input type="checkbox" data-f="paid" ${i.paid ? 'checked' : ''}><button type="button" class="btn icon-btn" data-rm="1">✕</button></div>`;
+const instRow = i => `<div class="il" data-id="${i.id}"><input type="text" data-f="label" value="${esc(i.label)}" placeholder="Cọc"><input type="number" data-f="amount" value="${esc(i.amount)}" min="0">${dateField(`<input type="date" data-f="due" value="${esc(i.dueDate || '')}">`, i.dueDate || '')}<input type="checkbox" data-f="paid" ${i.paid ? 'checked' : ''}><button type="button" class="btn icon-btn" data-rm="1">✕</button></div>`;
 
 function guestForm(g) {
   const isNew = !g; g = g || { headcount: 1, eventIds: [], invited: false };
-  const evChecks = sortedEvents().map(e => `<label><input type="checkbox" name="ev_${e.id}" ${(g.eventIds || []).includes(e.id) ? 'checked' : ''}> ${esc(e.name)}</label>`).join('');
+  const evChecks = guestEvents().map(e => `<label><input type="checkbox" name="ev_${e.id}" ${(g.eventIds || []).includes(e.id) ? 'checked' : ''}> ${esc(e.name)}</label>`).join('');
   openModal(isNew ? 'Thêm khách' : 'Sửa khách', `<div class="form-grid">
     ${F.text('name', 'Tên khách', g.name, '', 'full')}
     ${F.select('groupId', 'Nhóm (tự biết khách của ai)', catOpts('guestGroup', '—'), g.groupId || '')}
@@ -309,7 +325,7 @@ function guestForm(g) {
   </div>`, {
     onSubmit: fd => {
       const name = fd.get('name').trim(); if (!name) return false;
-      const data = { name, groupId: fd.get('groupId') || null, headcount: Math.max(1, Number(fd.get('headcount')) || 1), phone: fd.get('phone').trim(), eventIds: sortedEvents().filter(e => fd.get('ev_' + e.id)).map(e => e.id), channelId: fd.get('channelId') || null, invited: !!fd.get('invited'), statusId: fd.get('statusId') || null, tierId: fd.get('tierId') || null, carerId: fd.get('carerId') || null, table: fd.get('table').trim(), relationNote: fd.get('relationNote').trim() };
+      const data = { name, groupId: fd.get('groupId') || null, headcount: Math.max(1, Number(fd.get('headcount')) || 1), phone: fd.get('phone').trim(), eventIds: guestEvents().filter(e => fd.get('ev_' + e.id)).map(e => e.id), channelId: fd.get('channelId') || null, invited: !!fd.get('invited'), statusId: fd.get('statusId') || null, tierId: fd.get('tierId') || null, carerId: fd.get('carerId') || null, table: fd.get('table').trim(), relationNote: fd.get('relationNote').trim() };
       if (data.invited && !g.invitedAt) data.invitedAt = todayISO();
       if (isNew) state.guests.push({ id: uid(), ...data }); else Object.assign(g, data);
     },
@@ -323,12 +339,10 @@ function renderTopbar() {
   const today = todayISO();
   const upcoming = sortedEvents().filter(e => e.date && e.date >= today).sort((a, b) => a.date.localeCompare(b.date));
   const main = upcoming.find(e => e.kind === 'main');
-  let html = '';
+  let html = `<div class="cd-today">Hôm nay <b>${fmtDs(today, true)}</b> · ${lunarFull(today)}</div>`;
   if (upcoming.length) {
-    const n = upcoming[0];
-    html = `<span class="big num">${daysDiff(today, n.date)}</span><span class="label">ngày tới ${esc(n.name)}</span>`;
-    if (main && main.id !== n.id) html += `<span class="evt">· ${daysDiff(today, main.date)} ngày tới ${esc(main.name)}</span>`;
-  } else html = `<span class="label">Chưa đặt ngày sự kiện nào — vào Kế hoạch bấm tên sự kiện để đặt ngày.</span>`;
+    html += `<div class="cd-events">${upcoming.map(e => `<div class="cd-ev ${e.kind === 'main' ? 'main' : ''}"><div class="cd-ev-top">${esc(e.name)} · ${fmtDs(e.date, true)}</div><div class="cd-ev-days">còn ${daysDiff(today, e.date)} ngày</div></div>`).join('')}</div>`;
+  } else html += `<div class="cd-events"><span class="label">Chưa đặt ngày sự kiện — vào Kế hoạch bấm tên sự kiện để đặt ngày.</span></div>`;
   document.getElementById('countdown').innerHTML = html;
   document.getElementById('brandSub').textContent = state.settings.coupleName || '';
 }
@@ -337,6 +351,8 @@ function renderOverview(mode) {
   const tasks = state.tasks, today = todayISO();
   const stats = { late: 0, soon: 0, done: 0 };
   tasks.forEach(t => { const s = taskStatus(t); if (stats[s] !== undefined) stats[s]++; });
+  const st3 = { todo: 0, doing: 0, done: 0 };
+  tasks.forEach(t => { const pr = t.progress || 0; st3[pr >= 100 ? 'done' : pr > 0 ? 'doing' : 'todo']++; });
   const overall = tasks.length ? Math.round(sum(tasks, t => t.progress || 0) / tasks.length) : 0;
   const paid = sum(state.expenses, expPaid);
   const budget = state.settings.totalBudget || 0;
@@ -376,11 +392,13 @@ function renderOverview(mode) {
   if (gen.length) { const p = eventProgress(null); evRows.push(`<div class="event-ov-row"><div class="eo-head"><span class="eo-name">Việc chung</span><span class="eo-sub">${gen.length} việc · tiến độ ${p}%</span></div><div class="bar-track"><div class="bar-fill ok" style="width:${p}%"></div></div></div>`); }
 
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Tổng quan</h1><p>Tiến độ việc, ngân sách và khách mời — gộp từ mọi sự kiện.</p></div><div class="actions">${seg}</div></div>
+    <form class="ov-quickadd" id="ovAdd"><span class="plus">+</span><input name="ovtitle" autocomplete="off" placeholder="Thêm việc nhanh vào Việc chung… (Enter). Gắn người: @Minh · Vào Kế hoạch để gắn sự kiện"></form>
     <div class="stat-grid">
-      <div class="stat-card"><div class="k">Tiến độ chung</div><div class="v">${overall}%</div><div class="d">${tasks.length} việc · ${stats.done} xong</div></div>
-      <div class="stat-card"><div class="k">Quá hạn</div><div class="v ${stats.late ? 'accent' : ''}">${stats.late}</div><div class="d">việc qua hạn chưa xong</div></div>
-      <div class="stat-card"><div class="k">Tuần này</div><div class="v ${stats.soon ? 'warn' : ''}">${stats.soon}</div><div class="d">việc tới ngày trong 7 ngày</div></div>
-      <div class="stat-card"><div class="k">Đã xong</div><div class="v ok">${stats.done}</div><div class="d">trên ${tasks.length} việc</div></div>
+      <div class="stat-card"><div class="k">Tiến độ chung</div><div class="v">${overall}%</div><div class="d">${tasks.length} việc</div></div>
+      <div class="stat-card"><div class="k"><span class="statedot todo"></span>Chưa làm</div><div class="v">${st3.todo}</div><div class="d">chưa bắt đầu</div></div>
+      <div class="stat-card"><div class="k"><span class="statedot doing"></span>Đang làm</div><div class="v ${st3.doing ? 'warn' : ''}">${st3.doing}</div><div class="d">đang thực hiện</div></div>
+      <div class="stat-card"><div class="k"><span class="statedot done"></span>Đã xong</div><div class="v ok">${st3.done}</div><div class="d">trên ${tasks.length} việc</div></div>
+      <div class="stat-card"><div class="k">Quá hạn</div><div class="v ${stats.late ? 'accent' : ''}">${stats.late}</div><div class="d">qua hạn chưa xong</div></div>
     </div>
     <div class="card"><div class="card-head"><h3>Sự kiện &amp; đếm ngược</h3><a class="btn ghost sm" href="#/plan">Mở Kế hoạch</a></div><div class="card-body ev-grid">${evRows.join('') || '<div class="empty">Chưa có sự kiện.</div>'}</div></div>
     <div class="cols-2 bud-cols">
@@ -406,6 +424,8 @@ function renderOverview(mode) {
     </div></section>`;
   view().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderOverview(b.dataset.mode));
   view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => { location.hash = '#/plan'; });
+  const ovAdd = document.getElementById('ovAdd');
+  if (ovAdd) ovAdd.onsubmit = e => { e.preventDefault(); const v = ovAdd.ovtitle.value.trim(); if (!v) return; if (addTask(null, v)) { save(); renderOverview(); toast('Đã thêm việc'); const f = document.getElementById('ovAdd'); if (f) f.ovtitle.focus(); } };
 }
 
 let addingEvent = false;
@@ -421,12 +441,13 @@ function renderPlanList() {
   const html = blocks.map(({ ev, tasks }) => {
     const p = ev ? eventProgress(ev.id) : eventProgress(null);
     const m = eventMoney(ev ? ev.id : null);
-    const rows = tasks.sort((x, y) => (taskDeadline(x) || '9999').localeCompare(taskDeadline(y) || '9999') || byOrder(x, y)).map(t => taskRowHTML(t)).join('');
+    const rows = tasks.sort((x, y) => ((y.important ? 1 : 0) - (x.important ? 1 : 0)) || (taskDeadline(x) || '9999').localeCompare(taskDeadline(y) || '9999') || byOrder(x, y)).map(t => taskRowHTML(t)).join('');
     const head = ev ? `<h2 data-ev-name="${ev.id}" title="Bấm để đổi tên">${esc(ev.name)}</h2>
-        <input type="date" class="inline" data-ev-date="${ev.id}" value="${esc(ev.date || '')}" title="Ngày">
+        ${dateField(`<input type="date" class="inline" data-ev-date="${ev.id}" value="${esc(ev.date || '')}" title="Ngày">`, ev.date || '')}
         <input type="time" class="inline" data-ev-time="${ev.id}" value="${esc(ev.time || '')}" title="Giờ" style="width:92px">
         <input type="text" class="inline" data-ev-loc="${ev.id}" value="${esc(ev.location || '')}" placeholder="Địa điểm" style="min-width:150px">
-        <span class="pill ${ev.kind === 'main' ? 'accent' : 'gold'} clickable-pill" data-ev-kind="${ev.id}" title="Bấm để đổi">${ev.kind === 'main' ? 'Lễ chính' : 'Sự kiện phụ'}</span>`
+        <span class="pill ${ev.kind === 'main' ? 'accent' : 'gold'} clickable-pill" data-ev-kind="${ev.id}" title="Bấm để đổi">${ev.kind === 'main' ? 'Lễ chính' : 'Sự kiện phụ'}</span>
+        <span class="pill ${ev.coupleOnly ? 'neutral' : 'ok'} clickable-pill" data-ev-couple="${ev.id}" title="Bấm để đổi: khách mời có được chọn dự sự kiện này không">${ev.coupleOnly ? 'Riêng của mình' : 'Có mời khách'}</span>`
       : `<h2>Việc chung</h2><span class="date">Không thuộc sự kiện nào</span>`;
     const money = (m.planned || m.paid) ? `<span class="head-money" title="Tổng dự kiến chi: ${fmtMoney(m.planned)} · Đã chi thực tế: ${fmtMoney(m.paid)}"><span class="hm">Dự kiến <b class="num">${fmtTr(m.planned)}</b></span><span class="hm">Thực tế <b class="num ${m.paid > m.planned && m.planned ? 'over' : 'accent'}">${fmtTr(m.paid)}</b></span></span>` : '';
     return `<div class="event-block ${ev ? ev.kind : 'general'}">
@@ -461,32 +482,47 @@ function bindOtherExpenses(root) {
   root.querySelectorAll('#otherExpCard [data-exp]').forEach(el => el.onclick = () => expenseForm(state.expenses.find(x => x.id === el.dataset.exp)));
 }
 function taskRowHTML(t) {
-  const p = t.progress || 0, st = taskStatus(t), level = Math.round(p / 25);
-  const steps = [0, 1, 2, 3, 4].map(i => `<button data-step="${i}" class="${p > 0 && i < level ? 'on' : ''} ${p >= 100 ? 'full' : ''}" title="${(i + 1) * 25 > 100 ? 100 : i === 0 ? 25 : (i + 1) * 25}%"></button>`).join('');
+  const p = t.progress || 0, st = taskStatus(t);
+  const cur3 = p >= 100 ? 100 : (p > 0 ? 50 : 0);
+  const steps = [[0, 'Chưa', 'Chưa làm', 'todo'], [50, 'Đang', 'Đang làm', 'doing'], [100, 'Xong', 'Đã xong', 'done']].map(([v, sh, full, c]) => `<button data-setp="${v}" class="pstate ${c} ${cur3 === v ? 'on' : ''}" title="${full}">${sh}</button>`).join('');
   const ev = evById(t.eventId);
   const auto = taskAutoDate(t);
   const dl = taskDeadline(t);
-  const autoTag = auto ? `<span class="pill neutral tiny" title="Chưa chọn hạn riêng — tự lấy theo ngày ${esc(ev.name)} (${fmtD(ev.date, true)})">tự động</span>` : (t.deadlineDate && ev?.date ? `<button type="button" class="btn icon-btn sm-reset" data-reset-date title="Bỏ hạn riêng, quay lại tự động theo ngày ${esc(ev.name)}">⟲</button>` : '');
+  const PREP = [10, 15, 20, 30, 45, 60, 90];
+  const prepVal = t.prepDays == null ? '' : String(t.prepDays);
+  const prepOpts = `<option value="">Chuẩn bị…</option>` + PREP.map(d => `<option value="${d}" ${prepVal === String(d) ? 'selected' : ''}>${d} ngày</option>`).join('') + ((prepVal !== '' && !PREP.includes(Number(prepVal))) ? `<option value="${esc(prepVal)}" selected>${esc(prepVal)} ngày</option>` : '');
+  const prepSel = `<select class="inline t-prep" data-tf="prepDays" title="Số ngày chuẩn bị trước ngày sự kiện — ngày bắt đầu = hạn trừ số ngày này">${prepOpts}</select>`;
+  const s0 = taskStart(t);
+  let datesHTML;
+  if (ev) {
+    // Ngày kết thúc (hạn = ngày sự kiện) hiện rõ ở cuối; ngày bắt đầu ngắn. Âm lịch để trong tooltip.
+    const startLbl = (t.prepDays != null && dl) ? `<span class="t-start-lbl" title="Bắt đầu chuẩn bị ${fmtD(s0, true)}">${fmtDs(s0)}</span><span class="darr" aria-hidden="true">→</span>` : '';
+    const dlLbl = dl ? `<span class="t-dl-lbl" title="Hạn chót = ngày ${esc(ev.name)} (${fmtD(dl, true)})">${fmtDs(dl, true)}</span>` : `<span class="t-dl-lbl faint" title="Đặt ngày cho sự kiện ở đầu nhóm">chưa đặt ngày</span>`;
+    datesHTML = `<span class="t-dates">${prepSel}${startLbl}${dlLbl}</span>`;
+  } else {
+    const startLbl = (t.prepDays != null && dl) ? `<span class="t-start-lbl" title="Bắt đầu ${fmtD(s0, true)}">${fmtDs(s0)}</span><span class="darr" aria-hidden="true">→</span>` : '';
+    datesHTML = `<span class="t-dates">${prepSel}${startLbl}<input type="date" class="inline t-date" value="${esc(t.deadlineDate || '')}" data-tf="deadline" title="Hạn chót của việc chung"></span>`;
+  }
   const m = taskMoney(t) || { planned: '', actualPaid: '' };
-  return `<div class="task-row ${st === 'done' ? 'done' : ''}" data-task="${t.id}">
-    <input type="checkbox" data-done ${p >= 100 ? 'checked' : ''} title="Đánh dấu xong">
+  return `<div class="task-row ${p >= 100 ? 'done' : p > 0 ? 'doing' : 'todo'}${t.important ? ' important' : ''}" data-task="${t.id}">
+    <input type="checkbox" data-important ${t.important ? 'checked' : ''} title="Đánh dấu việc quan trọng — đẩy lên đầu nhóm">
     <div class="t-main">
       <input type="text" class="inline t-title" value="${esc(t.title)}" data-tf="title">
+      ${t.important ? '<span class="imp-tag" title="Việc quan trọng">★ Quan trọng</span>' : ''}
       ${statusPill(t)}
-      <span class="t-dates"><input type="date" class="inline t-date" value="${esc(t.startDate || '')}" data-tf="startDate" title="Ngày BẮT ĐẦU làm việc này — để trống thì Timeline tự lùi ${TL_LEAD_DAYS} ngày trước hạn"><span class="darr" aria-hidden="true">→</span><input type="date" class="inline t-date" value="${esc(t.deadlineDate || '')}" data-tf="deadline" title="HẠN CHÓT của việc này — để trống thì tự theo ngày sự kiện"></span>
-      ${autoTag}
+      ${datesHTML}
     </div>
-    <div class="steps-wrap"><div class="steps">${steps}</div><span class="pctlbl">${p}%</span></div>
+    <div class="steps-wrap"><div class="pstates">${steps}</div></div>
     <select class="inline t-who" data-tf="assigneeId" title="Phụ trách">${catOpts('assignee', '— phụ trách —').map(o => `<option value="${esc(o[0])}" ${o[0] === (t.assigneeId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}<option value="__new__">+ Thêm người khác…</option></select>
     <button class="btn icon-btn" data-task-del title="Xoá việc">✕</button>
     <div class="t-sub">
       <input type="text" class="inline t-note" placeholder="Ghi chú…" value="${esc(t.note || '')}" data-tf="note">
       <div class="t-money-box">
-        <label>Dự kiến chi</label>
+        <label>Dự kiến</label>
         <div class="money-input-wrap"><input type="text" inputmode="numeric" class="money-input" placeholder="0" value="${m.planned ? Number(m.planned).toLocaleString('vi-VN') : ''}" data-mf="planned"><span class="unit">₫</span></div>
       </div>
       <div class="t-money-box actual">
-        <label>Thực tế đã chi</label>
+        <label>Thực tế</label>
         <div class="money-input-wrap"><input type="text" inputmode="numeric" class="money-input" placeholder="0" value="${m.actualPaid ? Number(m.actualPaid).toLocaleString('vi-VN') : ''}" data-mf="actualPaid"><span class="unit">₫</span></div>
       </div>
     </div>
@@ -502,7 +538,8 @@ function parseQuickAdd(raw) {
 }
 function addTask(evId, raw) {
   const { title, assigneeId, deadline } = parseQuickAdd(raw); if (!title) return null;
-  const t = { id: uid(), title, eventId: evId || null, assigneeId, deadlineDate: deadline || '', progress: 0, note: '', order: state.tasks.length };
+  // Việc thuộc sự kiện: hạn = ngày sự kiện (bỏ qua ngày gõ tay). Việc chung: giữ ngày gõ tay làm hạn.
+  const t = { id: uid(), title, eventId: evId || null, assigneeId, deadlineDate: evId ? '' : (deadline || ''), prepDays: null, progress: 0, note: '', order: state.tasks.length };
   state.tasks.push(t); return t;
 }
 function bindPlanList(root) {
@@ -513,6 +550,7 @@ function bindPlanList(root) {
   root.querySelectorAll('[data-ev-time]').forEach(i => i.onchange = () => { evById(i.dataset.evTime).time = i.value; save(); });
   root.querySelectorAll('[data-ev-loc]').forEach(i => i.onchange = () => { evById(i.dataset.evLoc).location = i.value.trim(); save(); });
   root.querySelectorAll('[data-ev-kind]').forEach(s => s.onclick = () => { const ev = evById(s.dataset.evKind); ev.kind = ev.kind === 'main' ? 'sub' : 'main'; rerender(); });
+  root.querySelectorAll('[data-ev-couple]').forEach(s => s.onclick = () => { const ev = evById(s.dataset.evCouple); ev.coupleOnly = !ev.coupleOnly; rerender(); });
   root.querySelectorAll('[data-ev-del]').forEach(b => b.onclick = () => {
     const ev = evById(b.dataset.evDel); const n = state.tasks.filter(t => t.eventId === ev.id).length;
     const doDelete = () => { state.tasks.forEach(t => { if (t.eventId === ev.id) t.eventId = null; }); state.expenses.forEach(e => { if (e.eventId === ev.id) e.eventId = null; }); state.guests.forEach(g => { g.eventIds = (g.eventIds || []).filter(x => x !== ev.id); }); removeWithUndo(state.events, ev.id, ev.name); };
@@ -529,11 +567,12 @@ function bindPlanList(root) {
   // dòng việc — mọi ô sửa thẳng tại chỗ, tự lưu, không cần thu gọn/mở rộng
   root.querySelectorAll('.task-row[data-task]').forEach(row => {
     const t = state.tasks.find(x => x.id === row.dataset.task);
-    row.querySelector('[data-done]').onchange = e => setProgress(t, e.target.checked ? 100 : 0);
-    row.querySelectorAll('[data-step]').forEach(b => b.onclick = () => { const i = Number(b.dataset.step); const v = i === 0 ? 25 : Math.min(100, (i + 1) * 25); setProgress(t, t.progress === v && v === 25 ? 0 : v); });
+    row.querySelector('[data-important]').onchange = e => { t.important = e.target.checked; save(); render(); };
+    row.querySelectorAll('[data-setp]').forEach(b => b.onclick = () => setProgress(t, Number(b.dataset.setp)));
     row.querySelectorAll('[data-tf]').forEach(el => el.onchange = () => {
       const f = el.dataset.tf, v = el.value;
       if (f === 'title') { if (v.trim()) { t.title = v.trim(); const m = taskMoney(t); if (m) m.title = t.title; } }
+      else if (f === 'prepDays') t.prepDays = v === '' ? null : Math.max(0, Number(v) || 0);
       else if (f === 'deadline') t.deadlineDate = v || '';
       else if (f === 'assigneeId') {
         if (v === '__new__') { el.value = t.assigneeId || ''; askPrompt('Tên người phụ trách mới', '', n => { if (!n.trim()) return; const c = { id: uid(), group: 'assignee', label: n.trim(), order: cats('assignee').length }; state.categories.push(c); t.assigneeId = c.id; rerender(); }); return; }
@@ -558,6 +597,7 @@ function setProgress(t, p) { t.progress = p; if (p >= 100) t.doneAt = t.doneAt |
 const TL_LEAD_DAYS = 7;
 function taskStart(t) {
   const dl = taskDeadline(t); if (!dl) return null;
+  if (t.prepDays != null) return addDays(dl, -Math.max(0, Number(t.prepDays) || 0));
   if (t.startDate && t.startDate <= dl) return t.startDate;
   return addDays(dl, -TL_LEAD_DAYS);
 }
@@ -592,12 +632,15 @@ function timelineHTML() {
 
   const body = buckets.filter(b => b.items.length).map(b => {
     const items = b.items.map(({ t, dl, left }) => {
-      const st = taskStatus(t), s = taskStart(t), x1 = pct(s), x2 = pct(dl);
+      const s = taskStart(t), x1 = pct(s), x2 = pct(dl), pr = t.progress || 0;
       const ev = evById(t.eventId);
-      const meta = `${esc(ev ? ev.name : 'Việc chung')} · ${fmtD(s)} → ${fmtD(dl)}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · ${t.progress || 0}%`;
-      return `<div class="tl-row" data-task="${t.id}">
-        <div class="tl-label"><div class="t">${esc(t.title)}</div><div class="m"><span class="tl-chip" style="background:${ev ? evColor[ev.id] : 'var(--ink-faint)'}"></span>${meta}</div></div>
-        <div class="tl-lane">${grid}<div class="tl-bar ${st}${st === 'normal' && (t.progress || 0) > 0 ? ' doing' : ''}" style="left:${x1}%;width:${Math.max(x2 - x1, 1.2)}%" title="${esc(t.title)} · ${fmtD(s)} → ${fmtD(dl, true)}"><i style="width:${t.progress || 0}%"></i></div><span class="tl-tag ${left < 0 ? 'late' : ''}${x2 > 82 ? ' flip' : ''}" style="left:${x2}%">${left < 0 ? 'quá ' + -left + ' ngày' : fmtD(dl)}</span></div>
+      const ecol = ev ? evColor[ev.id] : 'var(--ink-faint)';
+      const lateB = left < 0 && pr < 100;
+      const barCls = lateB ? 'late' : (pr >= 100 ? 'done' : (pr > 0 ? 'doing' : 'todo'));
+      const meta = `${esc(ev ? ev.name : 'Việc chung')} · ${fmtDs(s)} → ${fmtDs(dl)}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''}`;
+      return `<div class="tl-row" data-task="${t.id}" style="border-left:4px solid ${ecol}">
+        <div class="tl-label"><div class="t">${esc(t.title)}</div><div class="m"><span class="tl-chip" style="background:${ecol}"></span>${meta}</div></div>
+        <div class="tl-lane">${grid}<div class="tl-bar ${barCls}" style="left:${x1}%;width:${Math.max(x2 - x1, 1.2)}%" title="${esc(ev ? ev.name : 'Việc chung')} · ${fmtD(s)} → ${fmtD(dl, true)}"><i style="width:${pr}%"></i></div><span class="tl-tag ${lateB ? 'late' : ''}${x2 > 82 ? ' flip' : ''}" style="left:${x2}%">${left < 0 ? 'quá ' + -left + ' ngày' : fmtDs(dl)}</span></div>
       </div>`;
     }).join('');
     return `<div class="tl-grp ${b.cls}">${b.title} (${b.items.length})</div>${items}`;
@@ -606,13 +649,16 @@ function timelineHTML() {
   return `<div class="card tl-card">
     <div class="tl-head"><div></div><div class="tl-months">${monthHead}</div></div>
     ${body}
-    ${noDate.length ? `<div class="tl-grp">Chưa có ngày (${noDate.length})</div>${noDate.map(t => `<div class="tl-row" data-task="${t.id}"><div class="tl-label"><div class="t">${esc(t.title)}</div><div class="m"><span class="tl-chip" style="background:${t.eventId && evColor[t.eventId] ? evColor[t.eventId] : 'var(--ink-faint)'}"></span>${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')} · đặt hạn ở Kế hoạch</div></div><div class="tl-lane">${grid}</div></div>`).join('')}` : ''}
-    <div class="legend"><span><i style="background:var(--status-critical)"></i> Quá hạn</span><span><i style="background:var(--warning)"></i> Tuần này</span><span><i style="background:var(--accent)"></i> Đang làm</span><span><i style="background:var(--bg);border:1.5px solid var(--gold)"></i> Chưa tới lượt</span><span><i style="width:2px;height:12px;background:var(--accent);opacity:.55"></i> Hôm nay</span><span>Phần sáng trong thanh = đã xong · ${done} việc đã xong không hiện ở đây</span></div>
+    ${noDate.length ? `<div class="tl-grp">Chưa có ngày (${noDate.length})</div>${noDate.map(t => `<div class="tl-row" data-task="${t.id}" style="border-left:4px solid ${t.eventId && evColor[t.eventId] ? evColor[t.eventId] : 'var(--ink-faint)'}"><div class="tl-label"><div class="t">${esc(t.title)}</div><div class="m"><span class="tl-chip" style="background:${t.eventId && evColor[t.eventId] ? evColor[t.eventId] : 'var(--ink-faint)'}"></span>${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')} · đặt hạn ở Kế hoạch</div></div><div class="tl-lane">${grid}</div></div>`).join('')}` : ''}
+    <div class="legend"><span><i style="background:var(--bg);border:1.5px solid var(--gold)"></i> Chưa làm</span><span><i style="background:var(--warning)"></i> Đang làm</span><span><i style="background:var(--success)"></i> Đã xong</span><span><i style="background:var(--status-critical)"></i> Quá hạn</span><span><i style="width:2px;height:12px;background:var(--accent);opacity:.55"></i> Hôm nay</span><span>Viền màu bên trái mỗi dòng = sự kiện · ${done} việc xong không hiện ở đây</span></div>
   </div>`;
 }
 
 let guestFilter = { q: '', owner: '', group: '', only: '', ev: '' };
+const guestUI = { collapsed: new Set() };
 const guestOwnerId = g => catById(g.groupId)?.parentId || null;
+function defaultRate(label){ const l=(label||'').toLowerCase(); if(l.includes('không')) return 0; if(l.includes('chưa')) return 70; if(l.includes('đi')||l.includes('nhận')) return 100; return 50; }
+function statusRate(id){ const c=catById(id); if(!c) return 0; return typeof c.rate==='number'?c.rate:defaultRate(c.label); }
 function parseGuestLine(line) {
   let t = line.trim(); if (!t) return null;
   let headcount = 1, phone = '';
@@ -623,57 +669,72 @@ function parseGuestLine(line) {
 }
 function renderGuests() {
   const guests = state.guests, groups = cats('guestGroup');
+  const gids = new Set(groups.map(c => c.id));
+  const ungrouped = g => !(g.groupId && gids.has(g.groupId));
   const expectedTotal = sum(groups, c => c.expected);
   const goStatus = cats('guestStatus').find(c => c.label === 'Đi');
   const evScope = guestFilter.ev ? guests.filter(g => (g.eventIds || []).includes(guestFilter.ev)) : guests;
   const invited = evScope.filter(g => g.invited), confirmed = evScope.filter(g => goStatus && g.statusId === goStatus.id);
   const seats = guestSeats(guestFilter.ev || null), spt = state.settings.seatsPerTable || 10;
+  const chuaCat = cats('guestStatus').find(c => /chưa/i.test(c.label));
+  const rateOf = g => g.statusId ? statusRate(g.statusId) : (chuaCat ? statusRate(chuaCat.id) : 70);
+  const weightedSeats = sum(evScope, g => (g.headcount || 1) * rateOf(g) / 100), expectTables = Math.ceil(weightedSeats / spt);
   const tiers = cats('guestTier'), vip = tiers[0];
-  const groupRows = groups.map(c => { const n = guests.filter(g => g.groupId === c.id).length, ex = c.expected || 0, p = ex ? Math.min(100, n / ex * 100) : (n ? 100 : 0); return `<div class="grp-row prog-row clickable ${guestFilter.group === c.id ? 'open' : ''}" data-grp="${c.id}" title="Bấm để lọc nhóm này"><div class="name">${esc(c.label)}<span class="sub">${c.parentId ? esc(catLabel(c.parentId)) : ''}</span></div><div class="track"><div class="bar-track"><div class="bar-fill ${ex && n >= ex ? 'ok' : ''}" style="width:${p}%"></div></div></div><div class="pct num ${ex && n < ex ? 'short' : ''}">${n}/${ex || '?'}</div></div>`; }).join('');
-  const evChips = (sel) => sortedEvents().map(e => `<span class="chip ${sel.includes(e.id) ? 'on' : ''}" data-ev="${e.id}">${esc(e.name)}</span>`).join('');
-  const defaultEvs = sortedEvents().filter(e => e.kind === 'main').map(e => e.id);
+  const evChips = (sel) => guestEvents().map(e => `<span class="chip ${sel.includes(e.id) ? 'on' : ''}" data-ev="${e.id}">${esc(e.name)}</span>`).join('');
+  const defaultEvs = guestEvents().filter(e => e.kind === 'main').map(e => e.id);
   const groupSel = (name, val) => `<select name="${name}">${catOpts('guestGroup', 'Nhóm…').map(o => `<option value="${o[0]}" ${o[0] === val ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
   const quick = `<form class="quick-form" id="quickGuest">
-    <div class="row"><input name="name" placeholder="Tên khách *" required style="grid-column:span 2">${groupSel('groupId', guestFilter.group)}<select name="headcount">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">Đi ${n} người</option>`).join('')}</select></div>
+    <div class="row"><input name="name" placeholder="Tên khách *" required style="grid-column:span 2">${groupSel('groupId', guestFilter.group && guestFilter.group !== '_' ? guestFilter.group : '')}<select name="headcount">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}">Đi ${n} người</option>`).join('')}</select></div>
     <div class="row"><select name="tierId">${catOpts('guestTier', 'Mức…').map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join('')}</select><select name="channelId">${catOpts('guestChannel', 'Kênh mời…').map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join('')}</select><input name="phone" placeholder="SĐT"></div>
     <div class="row" style="grid-template-columns:1fr auto;align-items:center"><div class="chips" id="quickEv">${evChips(defaultEvs)}</div><button class="btn primary sm" type="submit">Lưu &amp; thêm tiếp</button></div>
   </form>
   <details style="margin-top:12px"><summary class="small muted" style="cursor:pointer">Dán cả danh sách (mỗi dòng 1 người)</summary>
     <form class="quick-form" id="bulkGuest" style="margin-top:8px">
-      <div class="row">${groupSel('groupId', guestFilter.group)}<div class="chips" id="bulkEv">${evChips(defaultEvs)}</div></div>
+      <div class="row">${groupSel('groupId', guestFilter.group && guestFilter.group !== '_' ? guestFilter.group : '')}<div class="chips" id="bulkEv">${evChips(defaultEvs)}</div></div>
       <textarea name="lines" rows="5" placeholder="Nguyễn Văn A&#10;Trần Thị B x2&#10;Lê C - 0912345678&#10;(x2 = đi 2 người; số điện thoại để cuối dòng)" style="border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink);font-size:.84rem"></textarea>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary sm" type="submit">Thêm tất cả</button></div>
     </form></details>`;
-  const filtered = evScope.filter(g => (!guestFilter.owner || guestOwnerId(g) === guestFilter.owner) && (!guestFilter.group || g.groupId === guestFilter.group) && (!guestFilter.q || (g.name + ' ' + (g.phone || '') + ' ' + (g.relationNote || '')).toLowerCase().includes(guestFilter.q)) && (guestFilter.only !== 'uninvited' || !g.invited) && (guestFilter.only !== 'vip' || (vip && g.tierId === vip.id)) && (guestFilter.only !== 'unconfirmed' || !goStatus || g.statusId !== goStatus.id));
+  const matchGroup = g => !guestFilter.group || (guestFilter.group === '_' ? ungrouped(g) : g.groupId === guestFilter.group);
+  const lbl = id => id ? catLabel(id) : '';
+  const searchStr = g => { const hc = g.headcount || 1; return [g.name, g.phone, g.relationNote, lbl(g.groupId), lbl(guestOwnerId(g)), lbl(g.tierId), lbl(g.statusId), lbl(g.carerId), lbl(g.channelId), 'đi ' + hc, 'đi' + hc, hc + ' người'].filter(Boolean).join(' ').toLowerCase(); };
+  const filtered = evScope.filter(g => (!guestFilter.owner || guestOwnerId(g) === guestFilter.owner) && matchGroup(g) && (!guestFilter.q || searchStr(g).includes(guestFilter.q)) && (guestFilter.only !== 'uninvited' || !g.invited));
+  const forceOpen = !!(guestFilter.q || guestFilter.only || guestFilter.group);
+  const opt = (group, val) => catOpts(group, '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (val || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('');
+  const evToggles = g => { const on = g.eventIds || []; return guestEvents().map(e => `<span class="chip ${on.includes(e.id) ? 'on' : ''}" data-ev-toggle="${e.id}">${esc(e.name)}</span>`).join(''); };
+  const carerSel = g => `<select class="cell-sel" data-cell="carerId">${opt('assignee', g.carerId)}</select>`;
   const tierPill = g => { const c = catById(g.tierId); const i = c ? tiers.indexOf(c) : -1; return `<span class="pill ${i === 0 ? 'accent' : i === 1 ? 'ok' : 'neutral'} clickable-pill" data-cycle-tier title="Bấm để đổi mức">${c ? esc(c.label) : '—'}</span>`; };
-  const stSel = g => `<select class="cell-sel" data-cell="statusId">${catOpts('guestStatus', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (g.statusId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
-  const carerSel = g => `<select class="cell-sel" data-cell="carerId">${catOpts('assignee', '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (g.carerId || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('')}</select>`;
-  let listHTML;
-  if (guestFilter.only === 'uninvited') {
-    const byGroup = {}; filtered.forEach(g => (byGroup[g.groupId || '_'] = byGroup[g.groupId || '_'] || []).push(g));
-    const keys = groups.map(c => c.id).filter(k => byGroup[k]).concat(byGroup._ ? ['_'] : []);
-    listHTML = keys.length ? keys.map(k => `<div class="card"><div class="card-head"><h3>${esc(k === '_' ? 'Chưa xếp nhóm' : catLabel(k))}</h3><span class="small faint">${byGroup[k].length} người chưa mời</span></div><div class="card-body">${byGroup[k].map(g => `<div class="list-row" data-g="${g.id}"><div class="t"><div class="title" data-edit style="cursor:pointer">${esc(g.name)}${g.headcount > 1 ? ` <span class="faint small">×${g.headcount}</span>` : ''}</div><div class="meta">${g.phone ? `<a href="tel:${esc(g.phone)}">${esc(g.phone)}</a> · ` : ''}${g.channelId ? esc(catLabel(g.channelId)) : ''}${g.relationNote ? ' · ' + esc(g.relationNote) : ''}</div></div><button class="btn sm primary" data-inv>Đã mời</button></div>`).join('')}</div></div>`).join('')
-      : '<div class="empty">Không còn ai chưa mời trong bộ lọc này.</div>';
-  } else {
-    const rows = filtered.map(g => `<tr data-g="${g.id}"><td class="clickable" data-edit>${esc(g.name)}${g.phone ? `<div class="sub">${esc(g.phone)}</div>` : ''}${g.relationNote ? `<div class="sub">${esc(g.relationNote)}</div>` : ''}</td><td>${esc(catLabel(guestOwnerId(g)))}<div class="sub">${esc(catLabel(g.groupId))}</div></td><td class="n"><span class="hc"><button class="btn icon-btn" data-hc="-1">−</button><b class="num">${g.headcount || 1}</b><button class="btn icon-btn" data-hc="1">+</button></span></td><td>${(g.eventIds || []).map(id => esc(evById(id)?.name || '')).filter(Boolean).join(', ') || '<span class="faint">—</span>'}</td><td><span class="tick ${g.invited ? 'on' : ''}" data-inv title="Bấm để đổi">${g.invited ? '✓' : ''}</span></td><td>${stSel(g)}</td><td>${tierPill(g)}</td><td>${carerSel(g)}</td><td><input class="cell-in" data-cell="table" value="${esc(g.table || '')}" placeholder="—" style="width:48px"></td></tr>`).join('');
-    listHTML = `<div class="table-wrap"><table class="tbl"><thead><tr><th>Tên</th><th>Khách của · nhóm</th><th class="n">Đi</th><th>Mời dự</th><th>Đã mời</th><th>Xác nhận</th><th>Mức</th><th>Người care</th><th>Bàn</th></tr></thead><tbody>${rows || `<tr><td colspan="9" class="empty">${guests.length ? 'Không có khách khớp bộ lọc.' : 'Chưa có khách. Dùng "Thêm nhanh" hoặc dán danh sách ở trên.'}</td></tr>`}</tbody></table></div>
-    <div class="small faint">${filtered.length} khách · bấm tên để sửa SĐT/ghi chú · các ô Đi, Đã mời, Xác nhận, Mức, Người care, Bàn sửa thẳng tại chỗ.</div>`;
-  }
-  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Khách mời</h1><p>Chọn nhóm là app tự biết khách của ai. Số người đi → tổng suất → số mâm.</p></div><div class="actions"><div class="chips" id="evScope"><span class="chip ${!guestFilter.ev ? 'on' : ''}" data-scope="">Tất cả</span>${sortedEvents().map(e => `<span class="chip ${guestFilter.ev === e.id ? 'on' : ''}" data-scope="${e.id}">${esc(e.name)}</span>`).join('')}</div></div></div>
+  const guestTr = g => `<tr data-g="${g.id}"><td class="clickable" data-edit title="Bấm tên để sửa đầy đủ / thêm ghi chú">${esc(g.name)}${g.phone ? `<div class="sub">${esc(g.phone)}</div>` : ''}<div class="sub grp-sub">${esc(lbl(g.groupId) || 'chưa phân nhóm')}${guestOwnerId(g) ? ' · ' + esc(lbl(guestOwnerId(g))) : ''}${g.relationNote ? ' · ' + esc(g.relationNote) : ''}</div></td><td class="n"><span class="hc"><button class="btn icon-btn" data-hc="-1">−</button><b class="num">${g.headcount || 1}</b><button class="btn icon-btn" data-hc="1">+</button></span></td><td><div class="chips ev-cell">${evToggles(g)}</div></td><td><span class="tick ${g.invited ? 'on' : ''}" data-inv title="Bấm để đổi">${g.invited ? '✓' : ''}</span></td><td>${tierPill(g)}</td><td>${carerSel(g)}</td><td class="n"><button class="btn icon-btn" data-del-guest title="Xoá khách này">✕</button></td></tr>`;
+  const bucket = new Map(); groups.forEach(c => bucket.set(c.id, [])); bucket.set('_', []);
+  filtered.forEach(g => bucket.get(ungrouped(g) ? '_' : g.groupId).push(g));
+  const section = (key, label, sub, expected) => {
+    const list = bucket.get(key) || [], n = list.length;
+    if (!n) return '';
+    const open = forceOpen || !guestUI.collapsed.has(key);
+    const short = expected && n < expected;
+    const body = open ? `<div class="table-wrap"><table class="tbl guest-tbl"><thead><tr><th>Tên · nhóm</th><th class="n">Đi</th><th>Mời dự</th><th>Đã mời</th><th>Mức</th><th>Người care</th><th></th></tr></thead><tbody>${list.map(guestTr).join('')}</tbody></table></div>` : '';
+    return `<div class="g-sect" data-sect="${key}"><div class="g-head ${open ? '' : 'collapsed'}" data-collapse="${key}"><div class="g-head-l"><i class="g-caret">${open ? '▾' : '▸'}</i><span class="g-head-name">${esc(label)}</span>${sub ? `<span class="g-head-sub">${esc(sub)}</span>` : ''}</div><span class="g-count ${short ? 'short' : ''}">${n}${expected ? ' / ' + expected : ''}</span></div>${body}</div>`;
+  };
+  let listHTML = groups.map(c => section(c.id, c.label, c.parentId ? catLabel(c.parentId) : '', c.expected || 0)).join('') + section('_', 'Chưa phân nhóm', '', 0);
+  if (!guests.length) listHTML = '<div class="empty">Chưa có khách. Dùng "Thêm nhanh" ở trên hoặc dán cả danh sách.</div>';
+  else if (!filtered.length) listHTML = '<div class="empty">Không có khách khớp bộ lọc.</div>';
+  const jumpCount = g => guests.filter(x => x.groupId === g.id).length;
+  const ungroupedCount = guests.filter(ungrouped).length;
+  const jumpChips = `<div class="chips grp-jump" id="grpJump"><span class="chip ${!guestFilter.group ? 'on' : ''}" data-gjump="">Tất cả <b>${guests.length}</b></span>${groups.map(c => `<span class="chip ${guestFilter.group === c.id ? 'on' : ''} ${jumpCount(c) ? '' : 'faint'}" data-gjump="${c.id}">${esc(c.label)} <b>${jumpCount(c)}</b></span>`).join('')}${ungroupedCount ? `<span class="chip ${guestFilter.group === '_' ? 'on' : ''}" data-gjump="_">Chưa nhóm <b>${ungroupedCount}</b></span>` : ''}</div>`;
+  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Khách mời</h1><p>Khách gom theo nhóm, hiện đầy đủ chi tiết. Bấm chip nhóm bên dưới để xem nhanh một nhóm. Bấm tên khách để sửa đầy đủ.</p></div><div class="actions"><div class="chips" id="evScope"><span class="chip ${!guestFilter.ev ? 'on' : ''}" data-scope="">Tất cả</span>${guestEvents().map(e => `<span class="chip ${guestFilter.ev === e.id ? 'on' : ''}" data-scope="${e.id}">${esc(e.name)}</span>`).join('')}</div></div></div>
     <div class="stat-grid">
       <div class="stat-card"><div class="k">${guestFilter.ev ? 'Mời dự ' + esc(evById(guestFilter.ev)?.name || '') : 'Đã nhập / dự kiến'}</div><div class="v num">${evScope.length}${!guestFilter.ev ? `<small>/${expectedTotal}</small>` : ''}</div><div class="d">${guestFilter.ev ? seats + ' suất' : expectedTotal > guests.length ? `còn thiếu ${expectedTotal - guests.length}` : 'đủ theo dự kiến'}</div></div>
       <div class="stat-card"><div class="k">Đã mời</div><div class="v num">${invited.length}</div><div class="d">${evScope.length - invited.length} chưa mời</div></div>
       <div class="stat-card"><div class="k">Xác nhận đi</div><div class="v num ok">${confirmed.length}</div><div class="d">${sum(confirmed, g => g.headcount || 1)} suất đã xác nhận</div></div>
-      <div class="stat-card"><div class="k">Số mâm ước tính</div><div class="v num accent">${Math.ceil(seats / spt)}</div><div class="d">${seats} suất ÷ ${spt}/mâm</div></div>
+      <div class="stat-card"><div class="k">Số mâm tối đa</div><div class="v num">${Math.ceil(seats / spt)}</div><div class="d">${seats} suất nếu đi hết</div></div>
+      <div class="stat-card"><div class="k">Số mâm dự kiến (theo tỉ lệ đi)</div><div class="v num accent">${expectTables}</div><div class="d">${Math.round(weightedSeats)} suất kỳ vọng · chỉnh tỉ lệ ở Cài đặt</div></div>
     </div>
-    <div class="cols-2">
-      <div class="card"><div class="card-head"><h3>Rà soát theo nhóm</h3><span class="small faint">bấm nhóm để lọc · sửa số dự kiến ở Cài đặt</span></div><div class="card-body">${groupRows || '<div class="empty">Chưa có nhóm. Thêm ở Cài đặt.</div>'}</div></div>
-      <div class="card"><div class="card-head"><h3>Thêm nhanh</h3></div><div class="card-body pad">${quick}</div></div>
-    </div>
-    <div class="toolbar"><div class="search"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="gq" placeholder="Tìm tên / SĐT / ghi chú…" value="${esc(guestFilter.q)}"></div>
-      <div class="chips" id="ownerChips"><span class="chip ${!guestFilter.owner && !guestFilter.group ? 'on' : ''}" data-owner="">Tất cả</span>${cats('guestOwner').map(c => `<span class="chip ${guestFilter.owner === c.id ? 'on' : ''}" data-owner="${c.id}">${esc(c.label)}</span>`).join('')}${guestFilter.group ? `<span class="chip on" data-owner="">${esc(catLabel(guestFilter.group))} ✕</span>` : ''}</div>
-      <div class="chips" id="onlyChips"><span class="chip ${guestFilter.only === 'uninvited' ? 'on' : ''}" data-only="uninvited">Đi mời (chưa mời)</span><span class="chip ${guestFilter.only === 'unconfirmed' ? 'on' : ''}" data-only="unconfirmed">Chưa xác nhận</span><span class="chip ${guestFilter.only === 'vip' ? 'on' : ''}" data-only="vip">${vip ? esc(vip.label) : 'VIP'}</span></div></div>
-    ${listHTML}</section>`;
+    <div class="card"><div class="card-head"><h3>Thêm nhanh</h3></div><div class="card-body pad">${quick}</div></div>
+    <div class="toolbar"><div class="search"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="gq" placeholder="Tìm: tên, SĐT, nhóm, mức (thân), đi 2…" value="${esc(guestFilter.q)}"></div>
+      <div class="chips" id="ownerChips"><span class="chip ${!guestFilter.owner ? 'on' : ''}" data-owner="">Mọi người</span>${cats('guestOwner').map(c => `<span class="chip ${guestFilter.owner === c.id ? 'on' : ''}" data-owner="${c.id}">${esc(c.label)}</span>`).join('')}</div>
+      <div class="chips" id="onlyChips"><span class="chip ${guestFilter.only === 'uninvited' ? 'on' : ''}" data-only="uninvited">Chưa mời</span></div></div>
+    <div class="jump-label small faint">Nhảy nhanh tới nhóm:</div>
+    ${jumpChips}
+    <div class="g-list">${listHTML}</div></section>`;
   const keepFocus = (id) => { const i = document.getElementById(id); if (i) { i.focus(); i.setSelectionRange?.(i.value.length, i.value.length); } };
   const qf = document.getElementById('quickGuest');
   qf.querySelectorAll('#quickEv .chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
@@ -682,7 +743,7 @@ function renderGuests() {
     state.guests.push({ id: uid(), name, groupId: fd.get('groupId') || null, headcount: Number(fd.get('headcount')) || 1, tierId: fd.get('tierId') || null, channelId: fd.get('channelId') || null, phone: fd.get('phone').trim(), eventIds: [...qf.querySelectorAll('#quickEv .chip.on')].map(c => c.dataset.ev), invited: false, statusId: null, carerId: null, table: '', relationNote: '' });
     const keep = { groupId: fd.get('groupId'), tierId: fd.get('tierId'), channelId: fd.get('channelId'), evs: [...qf.querySelectorAll('#quickEv .chip.on')].map(c => c.dataset.ev) };
     save(); renderGuests(); toast(`Đã thêm ${name}`);
-    const nf = document.getElementById('quickGuest'); nf.groupId.value = keep.groupId; nf.tierId.value = keep.tierId; nf.channelId.value = keep.channelId; nf.querySelectorAll('#quickEv .chip').forEach(c => c.classList.toggle('on', keep.evs.includes(c.dataset.ev))); nf.name.focus();
+    const nf = document.getElementById('quickGuest'); if (nf) { nf.groupId.value = keep.groupId; nf.tierId.value = keep.tierId; nf.channelId.value = keep.channelId; nf.querySelectorAll('#quickEv .chip').forEach(c => c.classList.toggle('on', keep.evs.includes(c.dataset.ev))); nf.name.focus(); }
   };
   const bf = document.getElementById('bulkGuest');
   bf.querySelectorAll('#bulkEv .chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
@@ -695,27 +756,29 @@ function renderGuests() {
   };
   document.getElementById('gq').oninput = e => { guestFilter.q = e.target.value.trim().toLowerCase(); renderGuests(); keepFocus('gq'); };
   view().querySelectorAll('[data-scope]').forEach(c => c.onclick = () => { guestFilter.ev = c.dataset.scope; renderGuests(); });
-  view().querySelectorAll('[data-owner]').forEach(c => c.onclick = () => { guestFilter.owner = c.dataset.owner; guestFilter.group = ''; renderGuests(); });
-  view().querySelectorAll('[data-grp]').forEach(r => r.onclick = () => { guestFilter.group = guestFilter.group === r.dataset.grp ? '' : r.dataset.grp; guestFilter.owner = ''; renderGuests(); if (guestFilter.group) document.getElementById('quickGuest')?.name.focus(); });
+  view().querySelectorAll('[data-owner]').forEach(c => c.onclick = () => { guestFilter.owner = c.dataset.owner; renderGuests(); });
+  view().querySelectorAll('[data-gjump]').forEach(c => c.onclick = () => { guestFilter.group = guestFilter.group === c.dataset.gjump ? '' : c.dataset.gjump; renderGuests(); });
   view().querySelectorAll('[data-only]').forEach(c => c.onclick = () => { guestFilter.only = guestFilter.only === c.dataset.only ? '' : c.dataset.only; renderGuests(); });
-  view().querySelectorAll('[data-g]').forEach(el => {
+  view().querySelectorAll('[data-collapse]').forEach(h => h.onclick = () => { const k = h.dataset.collapse; if (guestUI.collapsed.has(k)) guestUI.collapsed.delete(k); else guestUI.collapsed.add(k); renderGuests(); });
+  view().querySelectorAll('tbody tr[data-g]').forEach(el => {
     const g = state.guests.find(x => x.id === el.dataset.g);
     el.querySelector('[data-edit]')?.addEventListener('click', () => guestForm(g));
     el.querySelector('[data-inv]')?.addEventListener('click', () => { g.invited = !g.invited; if (g.invited) g.invitedAt = todayISO(); save(); renderGuests(); if (g.invited) toast(`Đã mời ${g.name}`, () => { g.invited = false; }); });
-    el.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { g.headcount = Math.max(1, (g.headcount || 1) + Number(b.dataset.hc)); save(); renderGuests(); });
-    el.querySelectorAll('[data-cell]').forEach(i => i.onchange = () => { const f = i.dataset.cell; g[f] = f === 'table' ? i.value.trim() : (i.value || null); save(); if (f !== 'table') renderGuests(); });
+    el.querySelector('[data-del-guest]')?.addEventListener('click', () => removeWithUndo(state.guests, g.id, g.name));
     el.querySelector('[data-cycle-tier]')?.addEventListener('click', () => { const i = tiers.findIndex(c => c.id === g.tierId); g.tierId = tiers[(i + 1) % tiers.length]?.id || null; save(); renderGuests(); });
+    el.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { g.headcount = Math.max(1, (g.headcount || 1) + Number(b.dataset.hc)); save(); renderGuests(); });
+    el.querySelectorAll('[data-cell]').forEach(i => i.onchange = () => { const f = i.dataset.cell; g[f] = i.tagName === 'SELECT' ? (i.value || null) : i.value.trim(); save(); if (f === 'statusId') renderGuests(); });
+    el.querySelectorAll('[data-ev-toggle]').forEach(c => c.onclick = () => { const id = c.dataset.evToggle, list = g.eventIds = g.eventIds || [], i = list.indexOf(id); if (i < 0) list.push(id); else list.splice(i, 1); c.classList.toggle('on', i < 0); save(); if (guestFilter.ev) renderGuests(); });
   });
 }
-
 function renderSettings() {
   const groupsDef = [
     ['guestGroup', 'Nhóm khách (kèm số dự kiến, thuộc khách của ai)'], ['guestOwner', 'Khách của ai'], ['guestChannel', 'Kênh mời'], ['guestTier', 'Mức quan tâm khách'], ['guestStatus', 'Trạng thái xác nhận'],
     ['assignee', 'Người phụ trách / người care'], ['expenseCategory', 'Hạng mục chi'], ['vendor', 'Nhà cung cấp (tên · SĐT)'],
   ];
   const block = ([g, title]) => {
-    const rows = cats(g).map((c, i, arr) => `<div class="cat-row" data-cat="${c.id}"><span class="lbl">${esc(c.label)}</span><span class="extra">${g === 'guestGroup' ? `${esc(c.parentId ? catLabel(c.parentId) : '')} · dự kiến ${c.expected || 0}` : g === 'vendor' ? esc(c.phone || '') : ''}</span><button class="btn icon-btn" data-up ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn icon-btn" data-down ${i === arr.length - 1 ? 'disabled' : ''}>↓</button><button class="btn icon-btn" data-ren>✎</button><button class="btn icon-btn" data-del>✕</button></div>`).join('');
-    const extra = g === 'guestGroup' ? `<select data-f="parentId">${catOpts('guestOwner', 'Khách của…').map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join('')}</select><input class="narrow" type="number" data-f="expected" placeholder="Dự kiến" min="0">` : g === 'vendor' ? `<input class="narrow" data-f="phone" placeholder="SĐT">` : '';
+    const rows = cats(g).map((c, i, arr) => `<div class="cat-row" data-cat="${c.id}"><span class="lbl">${esc(c.label)}</span><span class="extra">${g === 'guestGroup' ? `${esc(c.parentId ? catLabel(c.parentId) : '')} · dự kiến ${c.expected || 0}` : g === 'guestStatus' ? `tỉ lệ đi ${statusRate(c.id)}%` : g === 'vendor' ? esc(c.phone || '') : ''}</span><button class="btn icon-btn" data-up ${i === 0 ? 'disabled' : ''}>↑</button><button class="btn icon-btn" data-down ${i === arr.length - 1 ? 'disabled' : ''}>↓</button><button class="btn icon-btn" data-ren>✎</button><button class="btn icon-btn" data-del>✕</button></div>`).join('');
+    const extra = g === 'guestGroup' ? `<select data-f="parentId">${catOpts('guestOwner', 'Khách của…').map(o => `<option value="${o[0]}">${esc(o[1])}</option>`).join('')}</select><input class="narrow" type="number" data-f="expected" placeholder="Dự kiến" min="0">` : g === 'vendor' ? `<input class="narrow" data-f="phone" placeholder="SĐT">` : g === 'guestStatus' ? `<input class="narrow" type="number" data-f="rate" placeholder="% đi" min="0" max="100">` : '';
     return `<div class="card" data-group="${g}"><div class="card-head"><h3>${title}</h3></div><div class="cat-list">${rows || '<div class="empty">Trống</div>'}</div><div class="cat-add"><input data-f="label" placeholder="Thêm mới… (Enter)">${extra}<button class="btn sm" data-add>+</button></div></div>`;
   };
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Cài đặt</h1><p>Mọi danh mục đều thêm / sửa / xoá / sắp xếp được. Xoá có Hoàn tác vài giây.</p></div></div>
@@ -744,6 +807,7 @@ function renderSettings() {
       const c = { id: uid(), group: g, label: lbl, order: cats(g).length };
       if (g === 'guestGroup') { c.parentId = card.querySelector('[data-f=parentId]').value || null; c.expected = Number(card.querySelector('[data-f=expected]').value) || 0; }
       if (g === 'vendor') c.phone = card.querySelector('[data-f=phone]').value.trim();
+      if (g === 'guestStatus') { const rv = card.querySelector('[data-f=rate]').value; if (rv !== '') c.rate = Math.max(0, Math.min(100, Number(rv) || 0)); }
       state.categories.push(c); save(); renderSettings();
     };
     card.querySelector('[data-add]').onclick = add;
@@ -755,6 +819,7 @@ function renderSettings() {
         askPrompt('Tên mới', c.label, nl => {
           if (nl.trim()) c.label = nl.trim();
           if (g === 'guestGroup') { askPrompt('Số khách dự kiến', c.expected || 0, ex => { c.expected = Number(ex) || 0; save(); renderSettings(); }, { type: 'number' }); }
+          else if (g === 'guestStatus') { askPrompt('Tỉ lệ đi (%) của trạng thái này', c.rate ?? defaultRate(c.label), rv => { c.rate = Math.max(0, Math.min(100, Number(rv) || 0)); save(); renderSettings(); }, { type: 'number' }); }
           else if (g === 'vendor') { askPrompt('SĐT / liên hệ', c.phone || '', ph => { c.phone = ph.trim(); save(); renderSettings(); }); }
           else { save(); renderSettings(); }
         });
@@ -803,6 +868,8 @@ scrim.onclick = closeNav;
 window.addEventListener('hashchange', () => { document.getElementById('view').scrollTop = 0; render(); });
 document.getElementById('quickAdd').onclick = () => { const tab = location.hash.split('/')[1]; if (tab === 'guests') guestForm(); else { location.hash = '#/plan'; setTimeout(() => view().querySelector('[data-add-for]')?.focus(), 50); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('modalRoot').innerHTML = ''; });
+// Cập nhật nhãn âm lịch ngay khi chọn ngày ở bất kỳ ô date nào
+document.addEventListener('input', e => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'date') { const w = t.closest('.date-wrap'); if (w) { const lu = w.querySelector('.luna'); if (lu) lu.textContent = lunarShort(t.value); } } });
 
 // ---------- Boot ----------
 (async () => {
@@ -812,6 +879,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.get
     if (t.deadlineMode) { t.fixed = t.deadlineMode === 'fixed'; if (t.fixed) t.daysBefore = null; delete t.deadlineMode; }
     if (t.daysBefore != null && !t.fixed) { const ev = evById(t.eventId); if (ev?.date) t.deadlineDate = addDays(ev.date, -(Number(t.daysBefore) || 0)) || t.deadlineDate; }
     delete t.daysBefore; delete t.fixed;
+    if (t.prepDays == null && t.startDate) { const _dl = taskDeadline(t); if (_dl) { const _d = daysDiff(t.startDate, _dl); if (_d != null && _d >= 0) t.prepDays = _d; } }
   });
   state.events.forEach(e => { delete e.budgetLimit; });
   if (!state.settings.lastBackup || (Date.now() - (state.settings.lastBackupTs || 0)) > 7 * 86400000) { /* nhắc nhẹ trong Cài đặt, không chặn */ }
