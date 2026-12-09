@@ -70,22 +70,13 @@ function seedState() {
   [['Họ nội', 'Bố mẹ chú rể', 60], ['Họ ngoại', 'Bố mẹ chú rể', 40], ['Bạn cấp 2', 'Minh', 15], ['Bạn cấp 3', 'Minh', 25], ['Bạn đại học', 'Minh', 30], ['Đồng nghiệp', 'Minh', 40], ['Bạn bè cô dâu', 'Người ấy', 50], ['Họ hàng cô dâu', 'Bố mẹ cô dâu', 60]]
     .forEach(([l, o, n], i) => categories.push(cat('guestGroup', l, { order: i, parentId: owner(o), expected: n })));
   const events = [
-    { id: uid(), name: 'Dạm ngõ', kind: 'sub', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 0 },
-    { id: uid(), name: 'Ăn hỏi', kind: 'main', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 1 },
-    { id: uid(), name: 'Lễ cưới', kind: 'main', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 2 },
-    { id: uid(), name: 'Cưới nhà thờ', kind: 'main', date: '', time: '', location: '', note: '', budgetLimit: 0, order: 3 },
+    { id: uid(), name: 'Dạm ngõ', kind: 'sub', date: '', time: '', location: '', note: '', order: 0 },
+    { id: uid(), name: 'Ăn hỏi', kind: 'main', date: '', time: '', location: '', note: '', order: 1 },
+    { id: uid(), name: 'Lễ cưới', kind: 'main', date: '', time: '', location: '', note: '', order: 2 },
+    { id: uid(), name: 'Cưới nhà thờ', kind: 'main', date: '', time: '', location: '', note: '', order: 3 },
   ];
   return { version: 1, settings: { totalBudget: 350000000, seatsPerTable: 10, coupleName: 'Minh & Người ấy' }, categories, events, tasks: [], expenses: [], guests: [] };
 }
-
-// Thư viện việc gợi ý (phong tục miền Bắc) — chỉ là gợi ý, bấm để thêm
-const SUGGESTED = {
-  'Chung': ['Chọn ngày lành tháng tốt', 'Đăng ký kết hôn', 'Chốt ngân sách tổng', 'Lên danh sách khách mời', 'Chụp ảnh cưới', 'Mua nhẫn cưới', 'Thuê/may trang phục cô dâu chú rể', 'Đặt lịch trang điểm'],
-  'Dạm ngõ': ['Chuẩn bị lễ vật dạm ngõ (trầu cau, chè, rượu)', 'Thống nhất ngày ăn hỏi, ngày cưới với nhà gái', 'Chọn người đại diện phát biểu'],
-  'Ăn hỏi': ['Chốt số lượng tráp', 'Đặt tráp / mâm quả', 'Đặt đội bê tráp', 'Chuẩn bị lì xì đội bê tráp', 'Chuẩn bị tiền lễ (lễ đen)', 'Thuê xe đưa nhà trai', 'Chọn áo dài ăn hỏi'],
-  'Lễ cưới': ['Đặt nhà hàng / địa điểm tiệc', 'Chốt số mâm cỗ', 'Chọn thực đơn', 'In thiệp mời', 'Phát thiệp', 'Thuê MC / ban nhạc', 'Đặt trang trí sảnh, cổng hoa', 'Đặt xe hoa', 'Đặt hoa cưới cầm tay', 'Chốt lịch trình ngày cưới', 'Chuẩn bị quà lại mặt'],
-  'Cưới nhà thờ': ['Học giáo lý hôn nhân', 'Đăng ký lễ với cha xứ', 'Chuẩn bị giấy tờ rửa tội / thêm sức', 'Chọn người làm chứng', 'Trang trí nhà thờ', 'Ca đoàn / nhạc lễ'],
-};
 
 // ---------- Data accessors ----------
 const cats = g => state.categories.filter(c => c.group === g).sort(byOrder);
@@ -105,18 +96,10 @@ function ensureTaskMoney(t) {
   if (!e) { e = { id: uid(), taskId: t.id, title: t.title, categoryId: null, vendorId: null, eventId: t.eventId || null, planned: 0, actualPaid: 0, installments: [], note: '' }; state.expenses.push(e); }
   return e;
 }
-// Dự kiến ưu tiên ngân sách đã phân bổ cho sự kiện (Cài đặt); chưa phân bổ thì cộng dồn từ các khoản chi gắn sự kiện đó.
+// Chốt 07/12/2026: bỏ hẳn phân bổ ngân sách theo sự kiện (budgetLimit) — dự kiến của sự kiện LUÔN = cộng dồn các khoản chi đã điền trong sự kiện đó; chỉ còn 1 ngân sách tổng ở Cài đặt.
 function eventMoney(evId) {
   const es = state.expenses.filter(e => (e.eventId || null) === evId);
-  const bottomUp = sum(es, e => e.planned);
-  const ev = evId ? evById(evId) : null;
-  const allocated = ev?.budgetLimit || 0;
-  return { planned: allocated || bottomUp, allocated, bottomUp, paid: sum(es, expPaid) };
-}
-function totalAllocated() { return sum(sortedEvents(), e => e.budgetLimit || 0); }
-function totalPlannedOverall() {
-  const genPlanned = sum(state.expenses.filter(e => !e.eventId), e => e.planned);
-  return sum(sortedEvents(), e => eventMoney(e.id).planned) + genPlanned;
+  return { planned: sum(es, e => e.planned), paid: sum(es, expPaid) };
 }
 function taskStatus(t) {
   const today = todayISO(), dl = taskDeadline(t);
@@ -154,6 +137,54 @@ function bulletChart(planned, actual, { compact } = {}) {
 function bulletRow(label, sub, planned, actual) {
   const chart = bulletChart(planned, actual); if (!chart) return '';
   return `<div class="bullet-row"><div class="bullet-label">${esc(label)}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</div>${chart}<div class="bullet-figures num">${fmtTr(actual)}<span class="faint">/${fmtTr(planned)}</span></div></div>`;
+}
+// Màu cố định theo thứ tự sự kiện, dùng chung cho cả 2 thẻ Dự kiến / Thực tế để nhận ra cùng 1 sự kiện.
+const PIE_SERIES = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)', 'var(--series-5)', 'var(--series-6)'];
+// Chốt 07/12/2026: bỏ biểu đồ quạt + bỏ gộp theo hạng mục (mọi việc đều chưa gắn hạng mục nên luôn ra "Khác").
+// Thay bằng thanh tỷ trọng ngang, xổ ra chi tiết TỪNG VIỆC trong sự kiện — đúng thứ chủ shop đang điền tiền vào.
+function budgetRows() {
+  const rows = sortedEvents().map((e, i) => ({ id: e.id, label: e.name, color: PIE_SERIES[i % PIE_SERIES.length], ...eventMoney(e.id) }));
+  const gen = eventMoney(null);
+  if (gen.planned || gen.paid) rows.push({ id: null, label: 'Việc chung & chi phí khác', color: 'var(--ink-faint)', ...gen });
+  return rows;
+}
+// Từng khoản chi trong 1 sự kiện, tên lấy từ việc gắn với nó (việc đổi tên thì theo tên mới).
+function eventItems(evId) {
+  return state.expenses.filter(e => (e.eventId || null) === evId).map(e => ({
+    label: (e.taskId && state.tasks.find(t => t.id === e.taskId)?.title) || e.title || 'Khoản chi',
+    planned: Number(e.planned) || 0, paid: expPaid(e),
+  }));
+}
+// 1 thẻ ngân sách (dự kiến HOẶC thực tế): thanh đo tổng so với ngân sách + danh sách sự kiện xếp giảm dần, bấm để xổ chi tiết việc.
+function budgetCard({ key, title, subLabel, rows, budget, note }) {
+  const total = sum(rows, r => r[key]);
+  const pctBudget = budget ? Math.round(total / budget * 100) : 0;
+  const shown = rows.filter(r => r[key] > 0).sort((a, b) => b[key] - a[key]);
+  const max = shown.length ? shown[0][key] : 0;
+  const body = shown.map(r => {
+    const pct = total ? Math.round(r[key] / total * 100) : 0;
+    const items = eventItems(r.id).filter(x => x[key] > 0).sort((a, b) => b[key] - a[key]);
+    const itemRows = items.map(x => `<li><span class="bi-name">${esc(x.label)}</span><span class="bi-amt num">${fmtTr(x[key])}</span><span class="bi-pct num">${r[key] ? Math.round(x[key] / r[key] * 100) : 0}%</span></li>`).join('');
+    const over = key === 'paid' && r.paid > r.planned && r.planned > 0;
+    return `<details class="bud-ev"><summary>
+        <span class="bud-caret">▸</span>
+        <span class="bud-name">${esc(r.label)}${over ? ' <b class="over">⚠</b>' : ''}</span>
+        <span class="bud-amt num">${fmtTr(r[key])}</span>
+        <span class="bud-pct num">${pct}%</span>
+        <span class="bud-bar"><i style="width:${max ? Math.round(r[key] / max * 100) : 0}%;background:${r.color}"></i></span>
+      </summary>
+      <ul class="bud-items">${itemRows || '<li class="empty-item">Chưa có khoản nào</li>'}</ul>
+    </details>`;
+  }).join('');
+  return `<div class="card bud-card">
+    <div class="card-head"><h3>${esc(title)}</h3><a class="btn ghost sm" href="#/settings">Sửa ngân sách</a></div>
+    <div class="card-body pad">
+      <div class="bud-top"><span class="small muted">${esc(subLabel)}</span><b class="num ${total > budget ? 'over' : ''}">${fmtTr(total)}</b><span class="faint small"> / ${fmtTr(budget)} ngân sách</span><span class="bud-toppct num">${pctBudget}%</span></div>
+      <div class="bar-track"><div class="bar-fill ${total > budget ? 'warn' : ''}" style="width:${Math.min(100, pctBudget)}%"></div></div>
+      <div class="small faint" style="margin-top:6px">${note}</div>
+    </div>
+    <div class="card-body bud-list">${body || '<div class="empty">Chưa có số liệu.</div>'}</div>
+  </div>`;
 }
 const expPaid = e => (e.installments && e.installments.length) ? sum(e.installments.filter(i => i.paid), i => i.amount) : (e.actualPaid || 0);
 const guestSeats = (evId) => sum(state.guests.filter(g => !evId || (g.eventIds || []).includes(evId)), g => g.headcount || 1);
@@ -307,8 +338,12 @@ function renderOverview(mode) {
   const stats = { late: 0, soon: 0, done: 0 };
   tasks.forEach(t => { const s = taskStatus(t); if (stats[s] !== undefined) stats[s]++; });
   const overall = tasks.length ? Math.round(sum(tasks, t => t.progress || 0) / tasks.length) : 0;
-  const paid = sum(state.expenses, expPaid); const plannedOverall = totalPlannedOverall(); const allocated = totalAllocated();
+  const paid = sum(state.expenses, expPaid);
   const budget = state.settings.totalBudget || 0;
+  const filledPlanned = sum(state.expenses, e => e.planned);
+  const budRows = budgetRows();
+  const budOver = budRows.filter(r => r.paid > r.planned && r.planned > 0);
+  const leftBudget = budget - filledPlanned;
   const dueSoon = state.expenses.flatMap(e => (e.installments || []).filter(i => !i.paid && i.dueDate && daysDiff(today, i.dueDate) <= 14).map(i => ({ e, i })));
   const guests = state.guests, expectedTotal = sum(cats('guestGroup'), c => c.expected), invited = guests.filter(g => g.invited).length;
   const goStatus = cats('guestStatus').find(c => c.label === 'Đi');
@@ -317,26 +352,14 @@ function renderOverview(mode) {
   const attention = tasks.filter(t => ['late', 'soon'].includes(taskStatus(t))).sort((a, b) => ({ late: 0, soon: 1 }[taskStatus(a)] - { late: 0, soon: 1 }[taskStatus(b)]) || (taskDeadline(a) || '').localeCompare(taskDeadline(b) || ''));
   const shortGroups = cats('guestGroup').map(c => ({ c, n: guests.filter(g => g.groupId === c.id).length })).filter(x => x.c.expected && x.n < x.c.expected).sort((a, b) => (a.n / a.c.expected) - (b.n / b.c.expected));
 
-  const seg = `<div class="seg"><button data-mode="now" class="${mode !== 'review' ? 'on' : ''}">Đang làm</button><button data-mode="review" class="${mode === 'review' ? 'on' : ''}">Nhìn lại</button></div>`;
+  const seg = `<div class="seg"><button data-mode="now" class="${mode !== 'timeline' ? 'on' : ''}">Đang làm</button><button data-mode="timeline" class="${mode === 'timeline' ? 'on' : ''}">Timeline</button></div>`;
 
-  if (mode === 'review') {
-    const doneTasks = tasks.filter(t => (t.progress || 0) >= 100).sort((a, b) => (b.doneAt || '').localeCompare(a.doneAt || ''));
-    const byVendor = {};
-    state.expenses.forEach(e => { const k = e.vendorId || '_'; (byVendor[k] = byVendor[k] || []).push(e); });
-    const vendorRows = Object.entries(byVendor).map(([k, es]) => ({ k, es, paid: sum(es, expPaid) })).sort((a, b) => b.paid - a.paid);
-    view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Nhìn lại</h1><p>Toàn bộ việc đã làm, tiền đã chi theo nhà cung cấp và sản phẩm/dịch vụ đã dùng.</p></div><div class="actions">${seg}<button class="btn sm" id="exportSummary">Xuất file</button></div></div>
-      <div class="stat-grid">
-        <div class="stat-card"><div class="k">Việc đã xong</div><div class="v num">${doneTasks.length}<small>/${tasks.length}</small></div></div>
-        <div class="stat-card"><div class="k">Tổng đã chi</div><div class="v num">${fmtMoney(paid)}</div><div class="d">dự kiến ${fmtMoney(planned)}</div></div>
-        <div class="stat-card"><div class="k">Nhà cung cấp đã dùng</div><div class="v num">${vendorRows.filter(v => v.k !== '_').length}</div></div>
-        <div class="stat-card"><div class="k">Khách đã mời</div><div class="v num">${invited}</div><div class="d">${seats} suất · ${confirmed.length} xác nhận đi</div></div>
-      </div>
-      <div class="cols-eq">
-        <div class="card"><div class="card-head"><h3>Đã chi theo nhà cung cấp</h3></div><div class="card-body">${vendorRows.length ? vendorRows.map(v => `<div class="list-row"><div class="t"><div class="title">${esc(v.k === '_' ? 'Chưa gắn nhà cung cấp' : catLabel(v.k))}</div><div class="meta">${v.es.map(e => esc(e.title)).join(' · ')}</div></div><div class="amt">${fmtMoney(v.paid)}</div></div>`).join('') : '<div class="empty">Chưa có khoản chi.</div>'}</div></div>
-        <div class="card"><div class="card-head"><h3>Việc đã làm (mới nhất trước)</h3></div><div class="card-body">${doneTasks.length ? doneTasks.map(t => `<div class="list-row"><div class="t"><div class="title">${esc(t.title)}</div><div class="meta">${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''}</div></div><span class="pill ok">${fmtD(t.doneAt)}</span></div>`).join('') : '<div class="empty">Chưa có việc nào xong.</div>'}</div></div>
-      </div></section>`;
+  if (mode === 'timeline') {
+    view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Timeline</h1><p>Việc nào sắp tới hạn xếp trước — thanh chạy từ ngày bắt đầu tới hạn chót.</p></div><div class="actions">${seg}<button class="btn sm" id="exportSummary">Xuất file</button></div></div>
+      ${timelineHTML()}</section>`;
     view().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderOverview(b.dataset.mode));
     document.getElementById('exportSummary').onclick = exportSummary;
+    view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => { location.hash = '#/plan'; });
     return;
   }
 
@@ -351,7 +374,6 @@ function renderOverview(mode) {
   });
   const gen = tasks.filter(t => !t.eventId);
   if (gen.length) { const p = eventProgress(null); evRows.push(`<div class="event-ov-row"><div class="eo-head"><span class="eo-name">Việc chung</span><span class="eo-sub">${gen.length} việc · tiến độ ${p}%</span></div><div class="bar-track"><div class="bar-fill ok" style="width:${p}%"></div></div></div>`); }
-  const catBullets = cats('expenseCategory').map(c => { const es = state.expenses.filter(e => e.categoryId === c.id); if (!es.length) return ''; return bulletRow(c.label, null, sum(es, e => e.planned), sum(es, expPaid)); }).filter(Boolean).sort((a, b) => b.length - a.length).join('');
 
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Tổng quan</h1><p>Tiến độ việc, ngân sách và khách mời — gộp từ mọi sự kiện.</p></div><div class="actions">${seg}</div></div>
     <div class="stat-grid">
@@ -360,32 +382,26 @@ function renderOverview(mode) {
       <div class="stat-card"><div class="k">Tuần này</div><div class="v ${stats.soon ? 'warn' : ''}">${stats.soon}</div><div class="d">việc tới ngày trong 7 ngày</div></div>
       <div class="stat-card"><div class="k">Đã xong</div><div class="v ok">${stats.done}</div><div class="d">trên ${tasks.length} việc</div></div>
     </div>
+    <div class="card"><div class="card-head"><h3>Sự kiện &amp; đếm ngược</h3><a class="btn ghost sm" href="#/plan">Mở Kế hoạch</a></div><div class="card-body ev-grid">${evRows.join('') || '<div class="empty">Chưa có sự kiện.</div>'}</div></div>
+    <div class="cols-2 bud-cols">
+      ${budgetCard({
+        key: 'planned', title: 'Ngân sách dự kiến', subLabel: 'Dự kiến đã ghi', rows: budRows, budget,
+        note: leftBudget < 0 ? `<b class="over">⚠ Vượt ngân sách ${fmtTr(-leftBudget)}</b>` : `Còn dư <b class="ok">${fmtTr(leftBudget)}</b> chưa lên kế hoạch · bấm 1 sự kiện để xem chi tiết từng việc`,
+      })}
+      ${budgetCard({
+        key: 'paid', title: 'Chi thực tế', subLabel: 'Đã chi', rows: budRows, budget,
+        note: `${filledPlanned ? `Bằng <b>${Math.round(paid / filledPlanned * 100)}%</b> so với dự kiến đã ghi (${fmtTr(filledPlanned)}).` : ''}${budOver.length ? ` <b class="over">⚠ Chi vượt dự kiến: ${budOver.map(r => esc(r.label)).join(', ')}.</b>` : ''}${dueSoon.length ? ` Sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày.` : ''}`,
+      })}
+    </div>
     <div class="cols-2">
-      <div>
-        <div class="card"><div class="card-head"><h3>Sự kiện &amp; đếm ngược</h3><a class="btn ghost sm" href="#/plan">Mở Kế hoạch</a></div><div class="card-body">${evRows.join('') || '<div class="empty">Chưa có sự kiện.</div>'}</div></div>
-        <div class="card"><div class="card-head"><h3>Việc cần chú ý</h3></div><div class="card-body">${attention.length ? attention.slice(0, 8).map(t => `<div class="list-row clickable" data-task="${t.id}"><div class="t"><div class="title">${esc(t.title)}</div><div class="meta">${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%</div></div>${statusPill(t)}</div>`).join('') : '<div class="empty">Không có việc nào cần chú ý. Tốt!</div>'}</div></div>
-      </div>
-      <div>
-        <div class="card"><div class="card-head"><h3>Ngân sách — dự kiến &amp; thực tế</h3><a class="btn ghost sm" href="#/settings">Phân bổ ở Cài đặt</a></div>
-          <div class="card-body pad">
-            <div class="budget-figures">
-              <div><span class="small muted">Ngân sách tổng</span><b class="num">${fmtTr(budget)}</b></div>
-              <div><span class="small muted">Dự kiến</span><b class="num ${plannedOverall > budget ? 'over' : ''}">${fmtTr(plannedOverall)}</b></div>
-              <div><span class="small muted">Đã chi (thực tế)</span><b class="num accent">${fmtTr(paid)}</b></div>
-            </div>
-            ${bulletChart(plannedOverall, paid)}
-            <div class="small faint" style="margin-top:8px">Vạch đứng = dự kiến · cột = đã chi thực tế.${allocated ? ` Đã phân bổ ${fmtTr(allocated)}/${fmtTr(budget)} theo sự kiện (sửa ở Cài đặt).` : ' Chưa phân bổ ngân sách theo sự kiện — vào Cài đặt để chia.'}${plannedOverall > budget ? ' <b class="over">Dự kiến đang vượt ngân sách.</b>' : ''}${dueSoon.length ? ` · sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày` : ''}</div>
-          </div>
-          ${catBullets ? `<div class="section-title" style="padding:0 18px;margin:4px 0 0">Theo hạng mục</div><div class="card-body pad" style="padding-top:4px">${catBullets}</div>` : ''}
+      <div class="card"><div class="card-head"><h3>Việc cần chú ý</h3></div><div class="card-body">${attention.length ? attention.slice(0, 8).map(t => `<div class="list-row clickable" data-task="${t.id}"><div class="t"><div class="title">${esc(t.title)}</div><div class="meta">${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%</div></div>${statusPill(t)}</div>`).join('') : '<div class="empty">Không có việc nào cần chú ý. Tốt!</div>'}</div></div>
+      <div class="card"><div class="card-head"><h3>Khách mời</h3><a class="btn ghost sm" href="#/guests">Mở Khách mời</a></div>
+        <div class="card-body pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
+          <div><div class="num" style="font-family:var(--font-display);font-size:1.4rem;font-weight:600">${guests.length}<span class="faint" style="font-size:.9rem">/${expectedTotal}</span></div><div class="small muted">đã nhập / dự kiến</div></div>
+          <div><div class="num" style="font-family:var(--font-display);font-size:1.4rem;font-weight:600">${invited}</div><div class="small muted">đã mời</div></div>
+          <div><div class="num" style="font-family:var(--font-display);font-size:1.4rem;font-weight:600;color:var(--accent)">${tables}</div><div class="small muted">mâm (${seats} suất ÷ ${state.settings.seatsPerTable})</div></div>
         </div>
-        <div class="card"><div class="card-head"><h3>Khách mời</h3><a class="btn ghost sm" href="#/guests">Mở Khách mời</a></div>
-          <div class="card-body pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
-            <div><div class="num" style="font-family:var(--font-display);font-size:1.4rem;font-weight:600">${guests.length}<span class="faint" style="font-size:.9rem">/${expectedTotal}</span></div><div class="small muted">đã nhập / dự kiến</div></div>
-            <div><div class="num" style="font-family:var(--font-display);font-size:1.4rem;font-weight:600">${invited}</div><div class="small muted">đã mời</div></div>
-            <div><div class="num" style="font-family:var(--font-display);font-size:1.4rem;font-weight:600;color:var(--accent)">${tables}</div><div class="small muted">mâm (${seats} suất ÷ ${state.settings.seatsPerTable})</div></div>
-          </div>
-          ${shortGroups.length ? `<div class="card-body" style="border-top:1px solid var(--border)"><div class="list-row"><div class="t"><div class="title">Nhóm còn sót</div><div class="meta">${shortGroups.slice(0, 3).map(x => `${esc(x.c.label)}: ${x.n}/${x.c.expected}`).join(' · ')}</div></div><span class="pill warn">${shortGroups.length} nhóm</span></div></div>` : ''}
-        </div>
+        ${shortGroups.length ? `<div class="card-body" style="border-top:1px solid var(--border)"><div class="list-row"><div class="t"><div class="title">Nhóm còn sót</div><div class="meta">${shortGroups.slice(0, 3).map(x => `${esc(x.c.label)}: ${x.n}/${x.c.expected}`).join(' · ')}</div></div><span class="pill warn">${shortGroups.length} nhóm</span></div></div>` : ''}
       </div>
     </div></section>`;
   view().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderOverview(b.dataset.mode));
@@ -393,13 +409,11 @@ function renderOverview(mode) {
 }
 
 let addingEvent = false;
-function renderPlan(sub) {
-  const gantt = sub === 'gantt';
-  const segA = (on, href, label) => `<a class="${on ? 'on' : ''}" href="${href}" style="text-decoration:none;padding:6px 14px;font-size:.78rem;font-weight:600;color:${on ? 'var(--accent-ink)' : 'var(--ink-soft)'}">${label}</a>`;
-  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kế hoạch</h1><p>Gõ tên + Enter để thêm. Sửa ngày, ghi chú, tiền ngay trên dòng — tự lưu, không cần mở riêng.</p></div>
-    <div class="actions"><div class="seg">${segA(!gantt, '#/plan', 'Danh sách')}${segA(gantt, '#/plan/gantt', 'Timeline')}</div><button class="btn sm" id="addEvent">+ Sự kiện</button></div></div><div id="planBody"></div></section>`;
+function renderPlan() {
+  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kế hoạch</h1><p>Gõ tên + Enter để thêm. Sửa ngày bắt đầu, hạn, ghi chú, tiền ngay trên dòng — tự lưu, không cần mở riêng.</p></div>
+    <div class="actions"><a class="btn ghost sm" href="#/overview/timeline">Xem Timeline</a><button class="btn sm" id="addEvent">+ Sự kiện</button></div></div><div id="planBody"></div></section>`;
   document.getElementById('addEvent').onclick = () => { addingEvent = true; location.hash = '#/plan'; renderPlanList(); document.getElementById('newEvName')?.focus(); };
-  if (gantt) renderGantt(); else renderPlanList();
+  renderPlanList();
 }
 
 function renderPlanList() {
@@ -414,13 +428,11 @@ function renderPlanList() {
         <input type="text" class="inline" data-ev-loc="${ev.id}" value="${esc(ev.location || '')}" placeholder="Địa điểm" style="min-width:150px">
         <span class="pill ${ev.kind === 'main' ? 'accent' : 'gold'} clickable-pill" data-ev-kind="${ev.id}" title="Bấm để đổi">${ev.kind === 'main' ? 'Lễ chính' : 'Sự kiện phụ'}</span>`
       : `<h2>Việc chung</h2><span class="date">Không thuộc sự kiện nào</span>`;
-    const money = m.planned || m.paid ? `<span class="small muted num">${fmtTr(m.paid)} / ${fmtTr(m.planned)}</span>` : '';
-    const sugg = suggestionChips(ev);
+    const money = (m.planned || m.paid) ? `<span class="head-money" title="Tổng dự kiến chi: ${fmtMoney(m.planned)} · Đã chi thực tế: ${fmtMoney(m.paid)}"><span class="hm">Dự kiến <b class="num">${fmtTr(m.planned)}</b></span><span class="hm">Thực tế <b class="num ${m.paid > m.planned && m.planned ? 'over' : 'accent'}">${fmtTr(m.paid)}</b></span></span>` : '';
     return `<div class="event-block ${ev ? ev.kind : 'general'}">
       <div class="event-head">${head}<span class="spacer"></span>${money}<div class="mini-prog"><span>${p}%</span><div class="bar-track"><div class="bar-fill ${ev?.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div></div>${ev ? `<button class="btn icon-btn" data-ev-del="${ev.id}" title="Xoá sự kiện">✕</button>` : ''}</div>
       ${rows}
       <div class="add-task"><span>+</span><input data-add-for="${ev ? ev.id : ''}" placeholder="Thêm việc${ev ? ' cho ' + esc(ev.name) : ' chung'}… (Enter). Mẹo: @Nhà trai 15/3 để gắn người & hạn"></div>
-      ${sugg}
     </div>`;
   }).join('');
   const newEv = addingEvent ? `<div class="event-block main"><div class="add-task"><span>+</span><input id="newEvName" placeholder="Tên sự kiện mới… (Enter)"></div></div>` : '';
@@ -448,28 +460,20 @@ function bindOtherExpenses(root) {
   const btn = root.querySelector('#addOtherExp'); if (btn) btn.onclick = () => expenseForm();
   root.querySelectorAll('#otherExpCard [data-exp]').forEach(el => el.onclick = () => expenseForm(state.expenses.find(x => x.id === el.dataset.exp)));
 }
-function suggestionChips(ev) {
-  const key = ev ? Object.keys(SUGGESTED).find(k => k.toLowerCase() === ev.name.toLowerCase()) : 'Chung';
-  if (!key) return '';
-  const existing = new Set(state.tasks.map(t => t.title.toLowerCase()));
-  const items = SUGGESTED[key].filter(x => !existing.has(x.toLowerCase())).slice(0, 5);
-  if (!items.length) return '';
-  return `<div class="chips" style="padding:0 16px 12px"><span class="small faint" style="align-self:center">Gợi ý:</span>${items.map(x => `<span class="chip" data-sugg="${esc(x)}" data-sugg-ev="${ev ? ev.id : ''}">+ ${esc(x)}</span>`).join('')}</div>`;
-}
 function taskRowHTML(t) {
   const p = t.progress || 0, st = taskStatus(t), level = Math.round(p / 25);
   const steps = [0, 1, 2, 3, 4].map(i => `<button data-step="${i}" class="${p > 0 && i < level ? 'on' : ''} ${p >= 100 ? 'full' : ''}" title="${(i + 1) * 25 > 100 ? 100 : i === 0 ? 25 : (i + 1) * 25}%"></button>`).join('');
   const ev = evById(t.eventId);
   const auto = taskAutoDate(t);
   const dl = taskDeadline(t);
-  const autoTag = auto ? `<span class="pill neutral" title="Chưa chọn ngày riêng — tự lấy theo ngày ${esc(ev.name)}">tự động theo ${esc(ev.name)}</span>` : (t.deadlineDate && ev?.date ? `<button type="button" class="btn icon-btn sm-reset" data-reset-date title="Bỏ chọn, quay lại tự động theo ngày ${esc(ev.name)}">⟲</button>` : '');
+  const autoTag = auto ? `<span class="pill neutral tiny" title="Chưa chọn hạn riêng — tự lấy theo ngày ${esc(ev.name)} (${fmtD(ev.date, true)})">tự động</span>` : (t.deadlineDate && ev?.date ? `<button type="button" class="btn icon-btn sm-reset" data-reset-date title="Bỏ hạn riêng, quay lại tự động theo ngày ${esc(ev.name)}">⟲</button>` : '');
   const m = taskMoney(t) || { planned: '', actualPaid: '' };
   return `<div class="task-row ${st === 'done' ? 'done' : ''}" data-task="${t.id}">
     <input type="checkbox" data-done ${p >= 100 ? 'checked' : ''} title="Đánh dấu xong">
     <div class="t-main">
       <input type="text" class="inline t-title" value="${esc(t.title)}" data-tf="title">
       ${statusPill(t)}
-      <input type="date" class="inline t-date" value="${esc(t.deadlineDate || '')}" data-tf="deadline" title="Chọn ngày riêng cho việc này — để trống thì tự theo ngày sự kiện">
+      <span class="t-dates"><input type="date" class="inline t-date" value="${esc(t.startDate || '')}" data-tf="startDate" title="Ngày BẮT ĐẦU làm việc này — để trống thì Timeline tự lùi ${TL_LEAD_DAYS} ngày trước hạn"><span class="darr" aria-hidden="true">→</span><input type="date" class="inline t-date" value="${esc(t.deadlineDate || '')}" data-tf="deadline" title="HẠN CHÓT của việc này — để trống thì tự theo ngày sự kiện"></span>
       ${autoTag}
     </div>
     <div class="steps-wrap"><div class="steps">${steps}</div><span class="pctlbl">${p}%</span></div>
@@ -522,7 +526,6 @@ function bindPlanList(root) {
     if (!addTask(evId, inp.value)) return;
     rerender(); const again = view().querySelector(`[data-add-for="${evId || ''}"]`); if (again) again.focus();
   });
-  root.querySelectorAll('[data-sugg]').forEach(c => c.onclick = () => { addTask(c.dataset.suggEv || null, c.dataset.sugg); rerender(); });
   // dòng việc — mọi ô sửa thẳng tại chỗ, tự lưu, không cần thu gọn/mở rộng
   root.querySelectorAll('.task-row[data-task]').forEach(row => {
     const t = state.tasks.find(x => x.id === row.dataset.task);
@@ -550,35 +553,62 @@ function bindPlanList(root) {
 function cleanupTaskMoney(t) { const m = taskMoney(t); if (m && !m.planned && !m.actualPaid && !(m.installments || []).length) state.expenses = state.expenses.filter(e => e !== m); }
 function setProgress(t, p) { t.progress = p; if (p >= 100) t.doneAt = t.doneAt || todayISO(); else t.doneAt = null; save(); render(); }
 
-function renderGantt() {
+// Chốt 07/12/2026: Timeline chuyển sang Tổng quan (thay tab "Nhìn lại"), xếp theo việc SẮP TỚI HẠN trước
+// thay vì gom theo sự kiện; mỗi việc là 1 thanh từ ngày bắt đầu tới hạn chót (trống ngày bắt đầu → lùi 7 ngày).
+const TL_LEAD_DAYS = 7;
+function taskStart(t) {
+  const dl = taskDeadline(t); if (!dl) return null;
+  if (t.startDate && t.startDate <= dl) return t.startDate;
+  return addDays(dl, -TL_LEAD_DAYS);
+}
+const TL_BUCKETS = [
+  { key: 'late', title: '⚠ Quá hạn', cls: 'red', test: d => d < 0 },
+  { key: 'soon', title: 'Trong 7 ngày', cls: '', test: d => d <= 7 },
+  { key: 'month', title: 'Trong 30 ngày', cls: '', test: d => d <= 30 },
+  { key: 'later', title: 'Xa hơn', cls: '', test: () => true },
+];
+function timelineHTML() {
   const today = todayISO();
-  const dates = [today];
-  state.events.forEach(e => e.date && dates.push(e.date));
-  state.tasks.forEach(t => { const d = taskDeadline(t); if (d) dates.push(d); });
-  dates.sort();
+  const withDate = state.tasks.filter(t => taskDeadline(t) && (t.progress || 0) < 100);
+  const done = state.tasks.filter(t => (t.progress || 0) >= 100).length;
+  const noDate = state.tasks.filter(t => !taskDeadline(t) && (t.progress || 0) < 100);
+  if (!withDate.length) return `<div class="card"><div class="card-body"><div class="empty">Chưa có việc nào có ngày. Vào Kế hoạch đặt hạn cho việc để Timeline hiện lên.</div></div></div>`;
+
+  const dates = [today, ...withDate.flatMap(t => [taskStart(t), taskDeadline(t)])].filter(Boolean).sort();
   let start = parseISO(dates[0]), end = parseISO(dates[dates.length - 1]);
   start = new Date(start.getFullYear(), start.getMonth(), 1);
   end = new Date(end.getFullYear(), end.getMonth() + 1, 1);
   if ((end - start) / 86400000 < 60) end = new Date(start.getFullYear(), start.getMonth() + 3, 1);
-  const total = (end - start) / 86400000;
-  const pct = iso => Math.max(0, Math.min(100, (parseISO(iso) - start) / 86400000 / total * 100));
+  const span = (end - start) / 86400000;
+  const pct = iso => Math.max(0, Math.min(100, (parseISO(iso) - start) / 86400000 / span * 100));
   const months = []; for (let d = new Date(start); d < end; d.setMonth(d.getMonth() + 1)) months.push(new Date(d));
-  const monthHead = months.map(m => { const w = (new Date(m.getFullYear(), m.getMonth() + 1, 1) - m) / 86400000 / total * 100; return `<div style="width:${w}%">Th${m.getMonth() + 1}${m.getMonth() === 0 || m === months[0] ? ' ' + m.getFullYear() : ''}</div>`; }).join('');
-  const grid = months.slice(1).map(m => `<div class="g-grid" style="left:${pct(toISO(m))}%"></div>`).join('');
-  const todayLine = `<div class="g-today" style="left:${pct(today)}%"></div>`;
-  const rowsFor = (tasks) => tasks.sort((x, y) => (taskDeadline(x) || '9').localeCompare(taskDeadline(y) || '9')).map(t => {
-    const d = taskDeadline(t); const st = taskStatus(t);
-    if (!d) return `<div class="g-row"><div class="g-label">${esc(t.title)}<span class="m">chưa có ngày</span></div><div class="g-lane">${grid}</div></div>`;
-    const l = pct(d);
-    return `<div class="g-row"><div class="g-label">${esc(t.title)}<span class="m">${fmtD(d, true)}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · ${t.progress || 0}%${st === 'late' ? ' · quá hạn' : ''}</span></div><div class="g-lane">${grid}<div class="g-dot ${st}" data-task="${t.id}" style="left:${l}%" title="${fmtD(d, true)}"><i style="width:${t.progress || 0}%"></i></div></div></div>`;
+  const monthHead = months.map(m => `<div style="width:${(new Date(m.getFullYear(), m.getMonth() + 1, 1) - m) / 86400000 / span * 100}%">Th${m.getMonth() + 1}${m === months[0] || m.getMonth() === 0 ? ' ' + m.getFullYear() : ''}</div>`).join('');
+  const grid = months.slice(1).map(m => `<div class="tl-grid" style="left:${pct(toISO(m))}%"></div>`).join('') + `<div class="tl-today" style="left:${pct(today)}%"></div>`;
+  const evColor = {}; sortedEvents().forEach((e, i) => evColor[e.id] = PIE_SERIES[i % PIE_SERIES.length]);
+
+  const rows = withDate.map(t => ({ t, dl: taskDeadline(t), left: daysDiff(today, taskDeadline(t)) })).sort((a, b) => a.dl.localeCompare(b.dl) || byOrder(a.t, b.t));
+  const buckets = TL_BUCKETS.map(b => ({ ...b, items: [] }));
+  rows.forEach(r => buckets[buckets.findIndex(b => b.test(r.left))].items.push(r));
+
+  const body = buckets.filter(b => b.items.length).map(b => {
+    const items = b.items.map(({ t, dl, left }) => {
+      const st = taskStatus(t), s = taskStart(t), x1 = pct(s), x2 = pct(dl);
+      const ev = evById(t.eventId);
+      const meta = `${esc(ev ? ev.name : 'Việc chung')} · ${fmtD(s)} → ${fmtD(dl)}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · ${t.progress || 0}%`;
+      return `<div class="tl-row" data-task="${t.id}">
+        <div class="tl-label"><div class="t">${esc(t.title)}</div><div class="m"><span class="tl-chip" style="background:${ev ? evColor[ev.id] : 'var(--ink-faint)'}"></span>${meta}</div></div>
+        <div class="tl-lane">${grid}<div class="tl-bar ${st}${st === 'normal' && (t.progress || 0) > 0 ? ' doing' : ''}" style="left:${x1}%;width:${Math.max(x2 - x1, 1.2)}%" title="${esc(t.title)} · ${fmtD(s)} → ${fmtD(dl, true)}"><i style="width:${t.progress || 0}%"></i></div><span class="tl-tag ${left < 0 ? 'late' : ''}${x2 > 82 ? ' flip' : ''}" style="left:${x2}%">${left < 0 ? 'quá ' + -left + ' ngày' : fmtD(dl)}</span></div>
+      </div>`;
+    }).join('');
+    return `<div class="tl-grp ${b.cls}">${b.title} (${b.items.length})</div>${items}`;
   }).join('');
-  const blocks = sortedEvents().map(e => `<div class="g-row evt"><div class="g-label" data-ev="${e.id}" style="cursor:pointer">${esc(e.name)}<span class="m">${e.date ? fmtD(e.date, true) : 'chưa đặt ngày'}</span></div><div class="g-lane">${grid}${todayLine}${e.date ? `<div class="g-mile ${e.kind === 'sub' ? 'gold' : ''}" style="left:calc(${pct(e.date)}% - 7px)"></div>` : ''}</div></div>${rowsFor(state.tasks.filter(t => t.eventId === e.id))}`).join('');
-  const gen = state.tasks.filter(t => !t.eventId);
-  const genBlock = gen.length ? `<div class="g-row evt"><div class="g-label">Việc chung</div><div class="g-lane">${grid}${todayLine}</div></div>${rowsFor(gen)}` : '';
-  document.getElementById('planBody').innerHTML = `<div class="gantt"><div class="gantt-inner"><div class="g-head"><div></div><div class="g-months">${monthHead}</div></div>${blocks}${genBlock}</div></div>
-    <div class="legend"><span><i style="background:var(--accent)"></i> Đang làm</span><span><i style="background:var(--success)"></i> Xong</span><span><i style="background:var(--danger)"></i> Quá hạn</span><span><i style="background:var(--warning)"></i> Tuần này</span><span><i style="background:var(--accent);width:9px;transform:rotate(45deg)"></i> Mốc sự kiện</span><span><i style="background:var(--accent);width:2px;height:12px;opacity:.5"></i> Hôm nay</span></div>`;
-  view().querySelectorAll('.g-dot[data-task]').forEach(b => b.onclick = () => { location.hash = '#/plan'; });
-  view().querySelectorAll('[data-ev]').forEach(h => h.onclick = () => { location.hash = '#/plan'; });
+
+  return `<div class="card tl-card">
+    <div class="tl-head"><div></div><div class="tl-months">${monthHead}</div></div>
+    ${body}
+    ${noDate.length ? `<div class="tl-grp">Chưa có ngày (${noDate.length})</div>${noDate.map(t => `<div class="tl-row" data-task="${t.id}"><div class="tl-label"><div class="t">${esc(t.title)}</div><div class="m"><span class="tl-chip" style="background:${t.eventId && evColor[t.eventId] ? evColor[t.eventId] : 'var(--ink-faint)'}"></span>${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')} · đặt hạn ở Kế hoạch</div></div><div class="tl-lane">${grid}</div></div>`).join('')}` : ''}
+    <div class="legend"><span><i style="background:var(--status-critical)"></i> Quá hạn</span><span><i style="background:var(--warning)"></i> Tuần này</span><span><i style="background:var(--accent)"></i> Đang làm</span><span><i style="background:var(--bg);border:1.5px solid var(--gold)"></i> Chưa tới lượt</span><span><i style="width:2px;height:12px;background:var(--accent);opacity:.55"></i> Hôm nay</span><span>Phần sáng trong thanh = đã xong · ${done} việc đã xong không hiện ở đây</span></div>
+  </div>`;
 }
 
 let guestFilter = { q: '', owner: '', group: '', only: '', ev: '' };
@@ -696,12 +726,6 @@ function renderSettings() {
         ${F.num('seatsPerTable', 'Người / mâm', state.settings.seatsPerTable)}
         <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="saveSettings">Lưu</button></div>
       </div></div>
-      <div class="card" id="budgetAllocCard"><div class="card-head"><h3>Phân bổ ngân sách theo sự kiện</h3></div>
-        <div class="card-body">
-          ${sortedEvents().map(e => `<div class="alloc-row" data-alloc="${e.id}"><span class="alloc-name">${esc(e.name)}<span class="pill ${e.kind === 'main' ? 'accent' : 'gold'}" style="margin-left:6px">${e.kind === 'main' ? 'Lễ chính' : 'Phụ'}</span></span><div class="money-input-wrap"><input type="text" inputmode="numeric" class="money-input alloc-input" value="${e.budgetLimit ? Number(e.budgetLimit).toLocaleString('vi-VN') : ''}" placeholder="0"><span class="unit">₫</span></div></div>`).join('') || '<div class="empty">Chưa có sự kiện.</div>'}
-        </div>
-        <div class="card-body pad" id="allocSummary" style="border-top:1px solid var(--border)"></div>
-      </div>
       <div class="card"><div class="card-head"><h3>Dữ liệu</h3></div><div class="card-body pad" style="display:flex;flex-direction:column;gap:10px">
         <div class="small muted">Dữ liệu chỉ nằm trên máy này. Sao lưu ra file để giữ bản thứ 2 hoặc chuyển máy.</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="backup">Sao lưu (tải file)</button><label class="btn sm" style="cursor:pointer">Nhập lại từ file<input type="file" id="restore" accept="application/json" hidden></label><button class="btn sm danger ghost" id="wipe">Xoá toàn bộ</button></div>
@@ -710,12 +734,6 @@ function renderSettings() {
       ${groupsDef.map(block).join('')}
     </div></section>`;
   document.getElementById('saveSettings').onclick = () => { const p = view(); state.settings.coupleName = p.querySelector('[name=coupleName]').value.trim(); state.settings.totalBudget = Number(p.querySelector('[name=totalBudget]').value) || 0; state.settings.seatsPerTable = Math.max(1, Number(p.querySelector('[name=seatsPerTable]').value) || 10); save(); render(); toast('Đã lưu cài đặt'); };
-  function updateAllocSummary() { const total = state.settings.totalBudget || 0; const allocated = totalAllocated(); const left = total - allocated; const el = document.getElementById('allocSummary'); if (el) el.innerHTML = `<span class="small muted">Đã phân bổ</span> <b class="num">${fmtMoney(allocated)}</b><span class="small muted"> / ${fmtMoney(total)}</span>${left < 0 ? ` <span class="pill danger">Vượt ${fmtMoney(-left)}</span>` : ` <span class="small faint">· còn ${fmtMoney(left)} chưa chia</span>`}`; }
-  updateAllocSummary();
-  view().querySelectorAll('.alloc-row .alloc-input').forEach(el => {
-    el.oninput = () => { const digits = el.value.replace(/\D/g, ''); el.value = digits ? Number(digits).toLocaleString('vi-VN') : ''; };
-    el.onchange = () => { const evId = el.closest('.alloc-row').dataset.alloc; evById(evId).budgetLimit = Number(el.value.replace(/\D/g, '')) || 0; save(); updateAllocSummary(); };
-  });
   document.getElementById('backup').onclick = backup;
   document.getElementById('restore').onchange = restore;
   document.getElementById('wipe').onclick = () => askConfirm('Xoá TOÀN BỘ dữ liệu trên máy này? Hãy sao lưu trước. Không hoàn tác được.', () => { state = seedState(); save(); render(); });
@@ -791,12 +809,11 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') document.get
   try { state = await idbGet(KEY); } catch (e) { console.warn('IDB lỗi, dùng bộ nhớ tạm', e); }
   if (!state) { state = seedState(); save(); }
   state.tasks.forEach(t => {
-    delete t.startDate;
     if (t.deadlineMode) { t.fixed = t.deadlineMode === 'fixed'; if (t.fixed) t.daysBefore = null; delete t.deadlineMode; }
     if (t.daysBefore != null && !t.fixed) { const ev = evById(t.eventId); if (ev?.date) t.deadlineDate = addDays(ev.date, -(Number(t.daysBefore) || 0)) || t.deadlineDate; }
     delete t.daysBefore; delete t.fixed;
   });
-  state.events.forEach(e => { if (e.budgetLimit == null) e.budgetLimit = 0; });
+  state.events.forEach(e => { delete e.budgetLimit; });
   if (!state.settings.lastBackup || (Date.now() - (state.settings.lastBackupTs || 0)) > 7 * 86400000) { /* nhắc nhẹ trong Cài đặt, không chặn */ }
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
