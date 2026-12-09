@@ -518,3 +518,26 @@ table.tbl{width:100%;border-collapse:collapse;}
 .cd-ev.main{border-color:var(--accent);}
 .cd-ev-top{font-size:.7rem;color:var(--ink-soft);font-weight:600;white-space:nowrap;}
 .cd-ev-days{font-size:.85rem;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;}
+
+/* Khách mời: thanh lọc nhiều chiều (09/12/2026) — mỗi cột 1 hàng chip, chip kèm số đếm */
+.fbar{background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-m);padding:4px 12px;margin:10px 0 12px;}
+.fbar-row{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--border);}
+.fbar-row:last-child{border-bottom:none;}
+.fbar-lbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-faint);font-weight:700;}
+.fbar .chips{gap:5px;}
+.fbar .chip{font-size:.74rem;padding:3px 9px;}
+.fbar .chip b{font-weight:700;margin-left:2px;opacity:.75;font-variant-numeric:tabular-nums;}
+.fbar .chip.on b{opacity:1;}
+.fbar .chip.faint{opacity:.42;}
+.fbar-sep{width:1px;align-self:stretch;background:var(--border-strong);margin:0 3px;}
+.fbar-sum{color:var(--ink-soft);margin:0 0 8px;display:flex;align-items:center;gap:10px;}
+.fbar-sum b{color:var(--ink);}
+@media (min-width:1040px){
+  .fbar{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;}
+  .fbar-row.wide{grid-column:1/-1;}
+  .fbar-row:nth-last-child(2):not(.wide){border-bottom:none;}
+}
+@media (max-width:700px){
+  .fbar-row{grid-template-columns:1fr;gap:2px;padding:6px 0;}
+  .fbar-lbl{font-size:.63rem;}
+}

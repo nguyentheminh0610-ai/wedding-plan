@@ -654,7 +654,7 @@ function timelineHTML() {
   </div>`;
 }
 
-let guestFilter = { q: '', owner: '', group: '', only: '', ev: '' };
+let guestFilter = { q: '', owner: '', group: '', ev: '', evMin: '', invited: '', tier: '', status: '', hc: '' };
 const guestUI = { collapsed: new Set() };
 const guestOwnerId = g => catById(g.groupId)?.parentId || null;
 function defaultRate(label){ const l=(label||'').toLowerCase(); if(l.includes('không')) return 0; if(l.includes('chưa')) return 70; if(l.includes('đi')||l.includes('nhận')) return 100; return 50; }
@@ -694,11 +694,44 @@ function renderGuests() {
       <textarea name="lines" rows="5" placeholder="Nguyễn Văn A&#10;Trần Thị B x2&#10;Lê C - 0912345678&#10;(x2 = đi 2 người; số điện thoại để cuối dòng)" style="border:1px solid var(--border-strong);border-radius:8px;padding:8px 10px;background:var(--bg);color:var(--ink);font-size:.84rem"></textarea>
       <div style="display:flex;justify-content:flex-end"><button class="btn primary sm" type="submit">Thêm tất cả</button></div>
     </form></details>`;
-  const matchGroup = g => !guestFilter.group || (guestFilter.group === '_' ? ungrouped(g) : g.groupId === guestFilter.group);
   const lbl = id => id ? catLabel(id) : '';
   const searchStr = g => { const hc = g.headcount || 1; return [g.name, g.phone, g.relationNote, lbl(g.groupId), lbl(guestOwnerId(g)), lbl(g.tierId), lbl(g.statusId), lbl(g.carerId), lbl(g.channelId), 'đi ' + hc, 'đi' + hc, hc + ' người'].filter(Boolean).join(' ').toLowerCase(); };
-  const filtered = evScope.filter(g => (!guestFilter.owner || guestOwnerId(g) === guestFilter.owner) && matchGroup(g) && (!guestFilter.q || searchStr(g).includes(guestFilter.q)) && (guestFilter.only !== 'uninvited' || !g.invited));
-  const forceOpen = !!(guestFilter.q || guestFilter.only || guestFilter.group);
+  // Lọc nhiều chiều (chốt 09/12/2026): mỗi cột của bảng là 1 hàng chip lọc, chip nào cũng kèm số đếm
+  // tính theo CÁC BỘ LỌC CÒN LẠI đang bật, để biết trước bấm vào sẽ ra bao nhiêu người.
+  const evIdSet = new Set(guestEvents().map(e => e.id));
+  const nEvOf = g => (g.eventIds || []).filter(id => evIdSet.has(id)).length;
+  const passes = (g, f) => {
+    if (f.ev && !(g.eventIds || []).includes(f.ev)) return false;
+    const n = nEvOf(g);
+    if (f.evMin === 'none' ? n !== 0 : f.evMin && n < Number(f.evMin)) return false;
+    if (f.owner && guestOwnerId(g) !== f.owner) return false;
+    if (f.group && (f.group === '_' ? !ungrouped(g) : g.groupId !== f.group)) return false;
+    if (f.invited === 'yes' && !g.invited) return false;
+    if (f.invited === 'no' && g.invited) return false;
+    if (f.tier && (f.tier === 'none' ? !!g.tierId : g.tierId !== f.tier)) return false;
+    if (f.status && (f.status === 'none' ? !!g.statusId : g.statusId !== f.status)) return false;
+    const hc = g.headcount || 1;
+    if (f.hc && (f.hc === '3' ? hc < 3 : hc !== Number(f.hc))) return false;
+    if (f.q && !searchStr(g).includes(f.q)) return false;
+    return true;
+  };
+  const countIf = (key, val) => guests.filter(g => passes(g, { ...guestFilter, [key]: val })).length;
+  const filtered = guests.filter(g => passes(g, guestFilter));
+  const activeKeys = ['ev', 'evMin', 'owner', 'group', 'invited', 'tier', 'status', 'hc'].filter(k => guestFilter[k]);
+  const forceOpen = !!(guestFilter.q || activeKeys.length);
+  const fRow = (label, key, items, wide) => `<div class="fbar-row${wide ? ' wide' : ''}"><span class="fbar-lbl">${esc(label)}</span><div class="chips">${items.map(it => it.sep ? '<span class="fbar-sep"></span>' : `<span class="chip ${(guestFilter[key] || '') === it.v ? 'on' : ''} ${countIf(key, it.v) ? '' : 'faint'}" data-f="${key}" data-fv="${esc(it.v)}">${esc(it.t)} <b>${countIf(key, it.v)}</b></span>`).join('')}</div></div>`;
+  const someNull = (field) => guests.some(g => !g[field]);
+  const filterBar = `<div class="fbar">
+    ${fRow('Mời dự', 'ev', [{ v: '', t: 'Tất cả' }, ...guestEvents().map(e => ({ v: e.id, t: e.name }))], true)}
+    ${fRow('Số lễ dự', 'evMin', [{ v: '', t: 'Tất cả' }, { v: '2', t: 'Từ 2 lễ' }, { v: '3', t: 'Từ 3 lễ' }, { v: '4', t: 'Từ 4 lễ' }, { v: 'none', t: 'Chưa chọn lễ' }])}
+    ${fRow('Khách của', 'owner', [{ v: '', t: 'Mọi người' }, ...cats('guestOwner').map(c => ({ v: c.id, t: c.label }))])}
+    ${fRow('Đã mời', 'invited', [{ v: '', t: 'Tất cả' }, { v: 'yes', t: 'Đã mời' }, { v: 'no', t: 'Chưa mời' }])}
+    ${fRow('Xác nhận', 'status', [{ v: '', t: 'Tất cả' }, ...cats('guestStatus').map(c => ({ v: c.id, t: c.label })), ...(someNull('statusId') ? [{ v: 'none', t: 'Chưa đặt' }] : [])])}
+    ${fRow('Mức', 'tier', [{ v: '', t: 'Tất cả' }, ...tiers.map(c => ({ v: c.id, t: c.label })), ...(someNull('tierId') ? [{ v: 'none', t: 'Chưa đặt' }] : [])])}
+    ${fRow('Đi mấy người', 'hc', [{ v: '', t: 'Tất cả' }, { v: '1', t: 'Đi 1' }, { v: '2', t: 'Đi 2' }, { v: '3', t: 'Đi 3+' }])}
+  </div>`;
+  const fSeats = sum(filtered, g => g.headcount || 1);
+  const fSummary = `<div class="fbar-sum small">Đang xem <b>${filtered.length}</b> khách · <b>${fSeats}</b> suất${activeKeys.length || guestFilter.q ? ` <button class="btn ghost sm" id="clearF">Xoá lọc</button>` : ''}</div>`;
   const opt = (group, val) => catOpts(group, '—').map(o => `<option value="${esc(o[0])}" ${o[0] === (val || '') ? 'selected' : ''}>${esc(o[1])}</option>`).join('');
   const evToggles = g => { const on = g.eventIds || []; return guestEvents().map(e => `<span class="chip ${on.includes(e.id) ? 'on' : ''}" data-ev-toggle="${e.id}">${esc(e.name)}</span>`).join(''); };
   const carerSel = g => `<select class="cell-sel" data-cell="carerId">${opt('assignee', g.carerId)}</select>`;
@@ -720,7 +753,7 @@ function renderGuests() {
   const jumpCount = g => guests.filter(x => x.groupId === g.id).length;
   const ungroupedCount = guests.filter(ungrouped).length;
   const jumpChips = `<div class="chips grp-jump" id="grpJump"><span class="chip ${!guestFilter.group ? 'on' : ''}" data-gjump="">Tất cả <b>${guests.length}</b></span>${groups.map(c => `<span class="chip ${guestFilter.group === c.id ? 'on' : ''} ${jumpCount(c) ? '' : 'faint'}" data-gjump="${c.id}">${esc(c.label)} <b>${jumpCount(c)}</b></span>`).join('')}${ungroupedCount ? `<span class="chip ${guestFilter.group === '_' ? 'on' : ''}" data-gjump="_">Chưa nhóm <b>${ungroupedCount}</b></span>` : ''}</div>`;
-  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Khách mời</h1><p>Khách gom theo nhóm, hiện đầy đủ chi tiết. Bấm chip nhóm bên dưới để xem nhanh một nhóm. Bấm tên khách để sửa đầy đủ.</p></div><div class="actions"><div class="chips" id="evScope"><span class="chip ${!guestFilter.ev ? 'on' : ''}" data-scope="">Tất cả</span>${guestEvents().map(e => `<span class="chip ${guestFilter.ev === e.id ? 'on' : ''}" data-scope="${e.id}">${esc(e.name)}</span>`).join('')}</div></div></div>
+  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Khách mời</h1><p>Khách gom theo nhóm, hiện đầy đủ chi tiết. Bấm chip nhóm bên dưới để xem nhanh một nhóm. Bấm tên khách để sửa đầy đủ.</p></div></div>
     <div class="stat-grid">
       <div class="stat-card"><div class="k">${guestFilter.ev ? 'Mời dự ' + esc(evById(guestFilter.ev)?.name || '') : 'Đã nhập / dự kiến'}</div><div class="v num">${evScope.length}${!guestFilter.ev ? `<small>/${expectedTotal}</small>` : ''}</div><div class="d">${guestFilter.ev ? seats + ' suất' : expectedTotal > guests.length ? `còn thiếu ${expectedTotal - guests.length}` : 'đủ theo dự kiến'}</div></div>
       <div class="stat-card"><div class="k">Đã mời</div><div class="v num">${invited.length}</div><div class="d">${evScope.length - invited.length} chưa mời</div></div>
@@ -730,10 +763,11 @@ function renderGuests() {
     </div>
     <div class="card"><div class="card-head"><h3>Thêm nhanh</h3></div><div class="card-body pad">${quick}</div></div>
     <div class="toolbar"><div class="search"><svg class="icon" viewBox="0 0 24 24" style="width:16px;height:16px"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg><input id="gq" placeholder="Tìm: tên, SĐT, nhóm, mức (thân), đi 2…" value="${esc(guestFilter.q)}"></div>
-      <div class="chips" id="ownerChips"><span class="chip ${!guestFilter.owner ? 'on' : ''}" data-owner="">Mọi người</span>${cats('guestOwner').map(c => `<span class="chip ${guestFilter.owner === c.id ? 'on' : ''}" data-owner="${c.id}">${esc(c.label)}</span>`).join('')}</div>
-      <div class="chips" id="onlyChips"><span class="chip ${guestFilter.only === 'uninvited' ? 'on' : ''}" data-only="uninvited">Chưa mời</span></div></div>
+      </div>
+    ${filterBar}
     <div class="jump-label small faint">Nhảy nhanh tới nhóm:</div>
     ${jumpChips}
+    ${fSummary}
     <div class="g-list">${listHTML}</div></section>`;
   const keepFocus = (id) => { const i = document.getElementById(id); if (i) { i.focus(); i.setSelectionRange?.(i.value.length, i.value.length); } };
   const qf = document.getElementById('quickGuest');
@@ -755,10 +789,9 @@ function renderGuests() {
     toast(`Đã thêm ${added.length} khách`, () => { state.guests = state.guests.filter(g => !added.includes(g)); });
   };
   document.getElementById('gq').oninput = e => { guestFilter.q = e.target.value.trim().toLowerCase(); renderGuests(); keepFocus('gq'); };
-  view().querySelectorAll('[data-scope]').forEach(c => c.onclick = () => { guestFilter.ev = c.dataset.scope; renderGuests(); });
-  view().querySelectorAll('[data-owner]').forEach(c => c.onclick = () => { guestFilter.owner = c.dataset.owner; renderGuests(); });
+  view().querySelectorAll('[data-f]').forEach(c => c.onclick = () => { const k = c.dataset.f, v = c.dataset.fv; guestFilter[k] = guestFilter[k] === v ? '' : v; renderGuests(); });
   view().querySelectorAll('[data-gjump]').forEach(c => c.onclick = () => { guestFilter.group = guestFilter.group === c.dataset.gjump ? '' : c.dataset.gjump; renderGuests(); });
-  view().querySelectorAll('[data-only]').forEach(c => c.onclick = () => { guestFilter.only = guestFilter.only === c.dataset.only ? '' : c.dataset.only; renderGuests(); });
+  document.getElementById('clearF')?.addEventListener('click', () => { Object.assign(guestFilter, { q: '', owner: '', group: '', ev: '', evMin: '', invited: '', tier: '', status: '', hc: '' }); renderGuests(); });
   view().querySelectorAll('[data-collapse]').forEach(h => h.onclick = () => { const k = h.dataset.collapse; if (guestUI.collapsed.has(k)) guestUI.collapsed.delete(k); else guestUI.collapsed.add(k); renderGuests(); });
   view().querySelectorAll('tbody tr[data-g]').forEach(el => {
     const g = state.guests.find(x => x.id === el.dataset.g);
