@@ -1,4 +1,5 @@
-/* Sổ Cưới — app chính. Dữ liệu lưu IndexedDB (1 blob), mọi danh mục là dữ liệu. */
+/* Wedding Plan (tên cũ: Sổ Cưới, đổi 15/12/2026) — app chính. Dữ liệu lưu IndexedDB (1 blob), mọi danh mục là dữ liệu.
+   DB_NAME giữ nguyên 'so-cuoi' để không mất dữ liệu đã nhập. */
 (() => {
 'use strict';
 
@@ -89,8 +90,15 @@ function seedState() {
     { id: uid(), name: 'Lễ cưới', kind: 'main', date: '', time: '', location: '', note: '', order: 2 },
     { id: uid(), name: 'Cưới nhà thờ', kind: 'main', date: '', time: '', location: '', note: '', order: 3 },
   ];
-  return { version: 1, settings: { totalBudget: 350000000, seatsPerTable: 10, coupleName: 'Minh & Người ấy' }, categories, events, tasks: [], expenses: [], guests: [] };
+  return { version: 1, settings: { totalBudget: 350000000, seatsPerTable: 10, coupleName: 'Minh & Người ấy', sheetId: DEFAULT_SHEET_ID }, categories, events, tasks: [], expenses: [], guests: [], notes: [], envelopes: [] };
 }
+
+// Google Sheet "Wedding Plan – dữ liệu" (tạo 15/12/2026) — nơi app đẩy toàn bộ dữ liệu lên để không mất
+const DEFAULT_SHEET_ID = '1rVsXbZdbVUNS20UTUtqpiPHYslDXU-gP0pS2GBr3jyo';
+const ENV_METHODS = [['phong_bi', 'Phong bì tiền mặt'], ['banking', 'Chuyển khoản'], ['vang', 'Trao vàng'], ['khac', 'Khác']];
+const ENV_SIDES = [['chong', 'Chồng'], ['vo', 'Vợ']];
+const envMethodLabel = k => (ENV_METHODS.find(m => m[0] === k) || ['', '—'])[1];
+const envSideLabel = k => (ENV_SIDES.find(m => m[0] === k) || ['', '—'])[1];
 
 // ---------- Data accessors ----------
 const cats = g => state.categories.filter(c => c.group === g).sort(byOrder);
@@ -421,7 +429,9 @@ function renderOverview(mode) {
         </div>
         ${shortGroups.length ? `<div class="card-body" style="border-top:1px solid var(--border)"><div class="list-row"><div class="t"><div class="title">Nhóm còn sót</div><div class="meta">${shortGroups.slice(0, 3).map(x => `${esc(x.c.label)}: ${x.n}/${x.c.expected}`).join(' · ')}</div></div><span class="pill warn">${shortGroups.length} nhóm</span></div></div>` : ''}
       </div>
-    </div></section>`;
+    </div>
+    ${notesCardHTML()}</section>`;
+  bindNotesCard(view());
   view().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderOverview(b.dataset.mode));
   view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => { location.hash = '#/plan'; });
   const ovAdd = document.getElementById('ovAdd');
@@ -827,10 +837,19 @@ function renderSettings() {
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="backup">Sao lưu (tải file)</button><label class="btn sm" style="cursor:pointer">Nhập lại từ file<input type="file" id="restore" accept="application/json" hidden></label><button class="btn sm danger ghost" id="wipe">Xoá toàn bộ</button></div>
         <div class="small faint" id="lastBackup">${state.settings.lastBackup ? 'Sao lưu lần cuối: ' + state.settings.lastBackup : 'Chưa sao lưu lần nào.'}</div>
       </div></div>
+      <div class="card"><div class="card-head"><h3>Google Sheet</h3></div><div class="card-body pad" style="display:flex;flex-direction:column;gap:10px">
+        <div class="small muted">Bấm "Lưu lên Google Sheet" là app ghi đè toàn bộ 5 tab (Phong bì · Khách mời · Việc · Chi phí · Ghi chú) vào file Sheet này — bản chụp mới nhất, không mất khi đổi máy / xoá trình duyệt. Chỉ chạy khi mở app trong claude.ai (có kết nối Google Sheets); mở chỗ khác thì tải file CSV thay thế.</div>
+        ${F.text('sheetId', 'Mã Google Sheet (phần giữa /d/ và /edit trong link)', state.settings.sheetId || '', '', 'full')}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn sm primary" id="sheetSync">Lưu lên Google Sheet</button><a class="btn sm ghost" id="sheetOpen" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${esc(state.settings.sheetId || '')}/edit">Mở file Sheet</a><button class="btn sm ghost" id="csvAll">Tải 5 file CSV</button></div>
+        <div class="small faint">${state.settings.lastSheetSync ? 'Lưu lên Sheet lần cuối: ' + esc(state.settings.lastSheetSync) : 'Chưa lưu lên Sheet lần nào.'}</div>
+      </div></div>
       ${groupsDef.map(block).join('')}
     </div></section>`;
   document.getElementById('saveSettings').onclick = () => { const p = view(); state.settings.coupleName = p.querySelector('[name=coupleName]').value.trim(); state.settings.totalBudget = Number(p.querySelector('[name=totalBudget]').value) || 0; state.settings.seatsPerTable = Math.max(1, Number(p.querySelector('[name=seatsPerTable]').value) || 10); save(); render(); toast('Đã lưu cài đặt'); };
   document.getElementById('backup').onclick = backup;
+  document.getElementById('sheetSync').onclick = ev => { state.settings.sheetId = view().querySelector('[name=sheetId]').value.trim(); save(); syncToSheet(ev.target); };
+  document.getElementById('csvAll').onclick = exportCSVs;
+  view().querySelector('[name=sheetId]').onchange = ev => { state.settings.sheetId = ev.target.value.trim(); save(); document.getElementById('sheetOpen').href = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(state.settings.sheetId) + '/edit'; };
   document.getElementById('restore').onchange = restore;
   document.getElementById('wipe').onclick = () => askConfirm('Xoá TOÀN BỘ dữ liệu trên máy này? Hãy sao lưu trước. Không hoàn tác được.', () => { state = seedState(); save(); render(); });
   view().querySelectorAll('[data-group]').forEach(card => {
@@ -865,10 +884,13 @@ function renderSettings() {
 }
 
 // ---------- Backup / restore / export ----------
-function download(name, text, type = 'application/json') {
+async function download(name, text, type = 'application/json') {
+  // Trong claude.ai, trang không tự tải file được (sandbox chặn) → phải xin qua capability "downloads"; chỗ khác dùng link tải thường.
+  try { if (window.claude && typeof claude.use === 'function') { const dl = await claude.use('downloads'); if (dl) { await dl.save({ filename: name, data: text }); return; } } }
+  catch (e) { if (e && e.code === 'not_granted') { toast('Bạn đã tắt quyền tải file cho trang này.'); return; } console.warn('downloads', e); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function backup() { state.settings.lastBackup = new Date().toLocaleString('vi-VN'); save(); download(`so-cuoi-${todayISO()}.json`, JSON.stringify(state, null, 2)); render(); }
+function backup() { state.settings.lastBackup = new Date().toLocaleString('vi-VN'); save(); download(`wedding-plan-${todayISO()}.json`, JSON.stringify(state, null, 2)); render(); }
 function restore(e) {
   const f = e.target.files[0]; if (!f) return;
   const r = new FileReader();
@@ -876,13 +898,159 @@ function restore(e) {
   r.readAsText(f);
 }
 function exportSummary() {
-  const lines = ['SỔ CƯỚI — TỔNG KẾT ' + fmtD(todayISO(), true), '', '== VIỆC ĐÃ LÀM =='];
+  const lines = ['WEDDING PLAN — TỔNG KẾT ' + fmtD(todayISO(), true), '', '== VIỆC ĐÃ LÀM =='];
   state.tasks.filter(t => t.progress >= 100).forEach(t => lines.push(`${fmtD(t.doneAt, true)}\t${t.title}\t${t.eventId ? evById(t.eventId)?.name || '' : 'Chung'}\t${t.assigneeId ? catLabel(t.assigneeId) : ''}`));
   lines.push('', '== CHI PHÍ ==', 'Sản phẩm/dịch vụ\tHạng mục\tNhà cung cấp\tDự kiến\tĐã trả');
   state.expenses.forEach(e => lines.push(`${e.title}\t${catLabel(e.categoryId)}\t${e.vendorId ? catLabel(e.vendorId) : ''}\t${e.planned || 0}\t${expPaid(e)}`));
   lines.push('', '== KHÁCH MỜI ==', 'Tên\tKhách của\tNhóm\tSố người\tĐã mời\tXác nhận\tMức\tBàn');
   state.guests.forEach(g => lines.push(`${g.name}\t${catLabel(guestOwnerId(g))}\t${catLabel(g.groupId)}\t${g.headcount || 1}\t${g.invited ? 'x' : ''}\t${g.statusId ? catLabel(g.statusId) : ''}\t${g.tierId ? catLabel(g.tierId) : ''}\t${g.table || ''}`));
-  download(`so-cuoi-tong-ket-${todayISO()}.tsv`, lines.join('\n'), 'text/tab-separated-values');
+  lines.push('', '== PHONG BÌ ==', 'Người gửi\tHình thức\tCủa\tGiá trị\tGhi chú');
+  (state.envelopes || []).forEach(e => lines.push(`${e.name}\t${envMethodLabel(e.method)}\t${envSideLabel(e.side)}\t${e.amount || 0}\t${e.note || ''}`));
+  download(`wedding-plan-tong-ket-${todayISO()}.tsv`, lines.join('\n'), 'text/tab-separated-values');
+}
+
+// ---------- Ghi chú ở Tổng quan (chốt 15/12/2026) ----------
+// 2 loại: (1) ghi chú THÊM tự gõ ở đây (state.notes), (2) ghi chú LẤY từ việc trong các sự kiện (task.note) + ghi chú của sự kiện (event.note).
+function notesCardHTML() {
+  const notes = [...(state.notes || [])].sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''));
+  const own = notes.map(n => `<div class="note-row" data-note="${n.id}"><div class="t"><input class="note-text" value="${esc(n.text)}" data-note-text><div class="meta">${n.createdAt ? fmtD(n.createdAt.slice(0, 10), true) : ''}</div></div><button class="btn icon-btn" data-note-del title="Xoá ghi chú">✕</button></div>`).join('');
+  const groups = [...sortedEvents().map(e => ({ ev: e, tasks: state.tasks.filter(t => t.eventId === e.id && (t.note || '').trim()) })), { ev: null, tasks: state.tasks.filter(t => !t.eventId && (t.note || '').trim()) }];
+  let fromTasks = '';
+  groups.forEach(({ ev, tasks }) => {
+    const evNote = ev && (ev.note || '').trim();
+    if (!tasks.length && !evNote) return;
+    fromTasks += `<div class="note-grp">${esc(ev ? ev.name : 'Việc chung')}</div>`;
+    if (evNote) fromTasks += `<div class="note-row src" data-go-plan><span class="src-tag">Sự kiện</span><div class="t"><div class="body">${esc(evNote)}</div></div></div>`;
+    tasks.forEach(t => { fromTasks += `<div class="note-row src" data-go-plan><span class="src-tag">Việc</span><div class="t"><div class="body"><b>${esc(t.title)}</b> — ${esc(t.note.trim())}</div><div class="meta" style="padding-left:0">${t.assigneeId ? esc(catLabel(t.assigneeId)) + ' · ' : ''}hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%</div></div></div>`; });
+  });
+  return `<div class="card" id="notesCard"><div class="card-head"><h3>Ghi chú</h3><span class="small faint">ghi chú thêm ở đây + ghi chú đã viết trên từng việc / sự kiện</span></div>
+    <form class="ov-quickadd" id="noteAdd"><span class="plus">+</span><input name="ntext" autocomplete="off" placeholder="Thêm ghi chú… (Enter)"></form>
+    <div class="note-grp">Ghi chú thêm</div>
+    <div class="card-body">${own || '<div class="empty">Chưa có ghi chú thêm. Gõ vào ô trên rồi Enter.</div>'}</div>
+    <div class="card-body" style="border-top:1px solid var(--border)">${fromTasks || '<div class="empty">Chưa có ghi chú nào trên việc / sự kiện. Ghi chú viết ở dòng việc trong Kế hoạch sẽ tự hiện ở đây.</div>'}</div>
+  </div>`;
+}
+function bindNotesCard(root) {
+  const f = root.querySelector('#noteAdd');
+  if (f) f.onsubmit = e => { e.preventDefault(); const v = f.ntext.value.trim(); if (!v) return; state.notes = state.notes || []; state.notes.push({ id: uid(), text: v, createdAt: new Date().toISOString() }); save(); renderOverview(); toast('Đã thêm ghi chú'); root.querySelector('#noteAdd input')?.focus(); };
+  root.querySelectorAll('[data-note]').forEach(row => {
+    const n = state.notes.find(x => x.id === row.dataset.note); if (!n) return;
+    row.querySelector('[data-note-text]').onchange = ev => { n.text = ev.target.value.trim(); save(); };
+    row.querySelector('[data-note-del]').onclick = () => { removeWithUndo(state.notes, n.id, 'ghi chú'); };
+  });
+  root.querySelectorAll('[data-go-plan]').forEach(el => el.onclick = () => { location.hash = '#/plan'; });
+}
+
+// ---------- Kiểm phong bì (chốt 15/12/2026) ----------
+// Dùng sau cưới: ghi tên người gửi, hình thức (phong bì / chuyển khoản / trao vàng), giá trị, ghi chú, của vợ hay chồng.
+let envFilter = { q: '', method: '', side: '' };
+let envLast = { method: 'phong_bi', side: 'chong' };
+const parseMoney = v => Number(String(v || '').replace(/[^\d]/g, '')) || 0;
+function renderEnvelopes() {
+  const all = [...(state.envelopes || [])].sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''));
+  const q = envFilter.q.toLowerCase();
+  const list = all.filter(e => (!q || (e.name || '').toLowerCase().includes(q) || (e.note || '').toLowerCase().includes(q)) && (!envFilter.method || e.method === envFilter.method) && (!envFilter.side || e.side === envFilter.side));
+  const total = sum(all, e => e.amount), fTotal = sum(list, e => e.amount);
+  const byM = ENV_METHODS.map(([k, l]) => ({ k, l, n: all.filter(e => e.method === k).length, v: sum(all.filter(e => e.method === k), e => e.amount) }));
+  const byS = ENV_SIDES.map(([k, l]) => ({ k, l, n: all.filter(e => e.side === k).length, v: sum(all.filter(e => e.side === k), e => e.amount) }));
+  const opts = (arr, cur) => arr.map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${esc(l)}</option>`).join('');
+  const rows = list.map(e => `<tr data-env="${e.id}">
+      <td><input class="cell-in" value="${esc(e.name)}" data-ef="name" placeholder="Tên"></td>
+      <td><select class="cell-sel" data-ef="method">${opts(ENV_METHODS, e.method)}</select></td>
+      <td><select class="cell-sel" data-ef="side">${opts(ENV_SIDES, e.side)}</select></td>
+      <td class="n"><input class="cell-in amt" inputmode="numeric" value="${e.amount ? Number(e.amount).toLocaleString('vi-VN') : ''}" data-ef="amount" placeholder="0"></td>
+      <td><input class="cell-in" value="${esc(e.note || '')}" data-ef="note" placeholder="Ghi chú"></td>
+      <td class="sub">${e.createdAt ? fmtDs(e.createdAt.slice(0, 10)) : ''}</td>
+      <td><button class="btn icon-btn" data-env-del title="Xoá">✕</button></td></tr>`).join('');
+  view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kiểm phong bì</h1><p>Sau cưới ghi từng người: tên, hình thức gửi, giá trị, của vợ hay chồng. Bấm "Lưu lên Google Sheet" để giữ bản ngoài máy.</p></div>
+      <div class="actions"><button class="btn sm" id="envSheet">Lưu lên Google Sheet</button><button class="btn sm ghost" id="envCsv">Tải file CSV</button></div></div>
+    <div class="stat-grid env-sum">
+      <div class="stat-card"><div class="k">Tổng mừng cưới</div><div class="v big accent num">${fmtMoney(total)}</div><div class="d">${all.length} lượt</div></div>
+      ${byM.filter(m => m.k !== 'khac' || m.n).map(m => `<div class="stat-card"><div class="k">${esc(m.l)}</div><div class="v num">${fmtMoney(m.v)}</div><div class="d">${m.n} lượt</div></div>`).join('')}
+      ${byS.map(s => `<div class="stat-card"><div class="k">Khách của ${esc(s.l).toLowerCase()}</div><div class="v num">${fmtMoney(s.v)}</div><div class="d">${s.n} lượt · ${total ? Math.round(s.v / total * 100) : 0}%</div></div>`).join('')}
+    </div>
+    <div class="card"><div class="card-head"><h3>Ghi phong bì mới</h3><span class="small faint">Enter ở ô nào cũng thêm được · hình thức & vợ/chồng giữ nguyên lựa chọn trước để nhập liên tục</span></div>
+      <form class="env-form" id="envAdd">
+        <div class="field wide"><label>Tên người gửi</label><input data-ef="name" autocomplete="off" placeholder="VD: Cô Lan (hàng xóm)"></div>
+        <div class="field"><label>Hình thức</label><select data-ef="method">${opts(ENV_METHODS, envLast.method)}</select></div>
+        <div class="field"><label>Của</label><select data-ef="side">${opts(ENV_SIDES, envLast.side)}</select></div>
+        <div class="field"><label>Giá trị (₫)</label><input data-ef="amount" inputmode="numeric" placeholder="500.000"></div>
+        <div class="field wide"><label>Ghi chú</label><input data-ef="note" autocomplete="off" placeholder="VD: 1 chỉ vàng SJC, gửi qua mẹ…"></div>
+        <button class="btn primary" type="submit">+ Thêm</button>
+      </form></div>
+    <div class="toolbar"><div class="search"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="envQ" value="${esc(envFilter.q)}" placeholder="Tìm tên / ghi chú…"></div>
+      <div class="chips">${[['', 'Tất cả'], ...ENV_METHODS].map(([k, l]) => `<span class="chip ${envFilter.method === k ? 'on' : ''}" data-fm="${k}">${esc(l)}</span>`).join('')}</div>
+      <div class="chips">${[['', 'Vợ + chồng'], ...ENV_SIDES].map(([k, l]) => `<span class="chip ${envFilter.side === k ? 'on' : ''}" data-fs="${k}">${esc(l)}</span>`).join('')}</div></div>
+    <div class="table-wrap"><table class="tbl env-tbl"><thead><tr><th>Người gửi</th><th>Hình thức</th><th>Của</th><th class="n">Giá trị</th><th>Ghi chú</th><th>Ngày</th><th></th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="7" class="empty">${all.length ? 'Không có dòng nào khớp bộ lọc.' : 'Chưa ghi phong bì nào.'}</td></tr>`}</tbody>
+      <tfoot><tr><td colspan="3">${list.length === all.length ? 'Tổng cộng' : `Theo lọc (${list.length}/${all.length})`}</td><td class="n num">${fmtMoney(fTotal)}</td><td colspan="3" class="sync-line">${state.settings.lastSheetSync ? 'Đã lưu lên Google Sheet lúc <b>' + esc(state.settings.lastSheetSync) + '</b>' : 'Chưa lưu lên Google Sheet lần nào.'}</td></tr></tfoot></table></div></section>`;
+  const root = view();
+  const form = root.querySelector('#envAdd');
+  form.onsubmit = e => {
+    e.preventDefault();
+    const g = k => form.querySelector(`[data-ef=${k}]`);
+    const name = g('name').value.trim(); if (!name) { g('name').focus(); return; }
+    envLast = { method: g('method').value, side: g('side').value };
+    state.envelopes = state.envelopes || [];
+    state.envelopes.push({ id: uid(), name, method: envLast.method, side: envLast.side, amount: parseMoney(g('amount').value), note: g('note').value.trim(), createdAt: new Date().toISOString() });
+    save(); renderEnvelopes(); toast('Đã ghi ' + name); view().querySelector('#envAdd [data-ef=name]')?.focus();
+  };
+  root.querySelector('#envQ').oninput = ev => { envFilter.q = ev.target.value; renderEnvelopes(); const i = view().querySelector('#envQ'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); };
+  root.querySelectorAll('[data-fm]').forEach(c => c.onclick = () => { envFilter.method = c.dataset.fm; renderEnvelopes(); });
+  root.querySelectorAll('[data-fs]').forEach(c => c.onclick = () => { envFilter.side = c.dataset.fs; renderEnvelopes(); });
+  root.querySelectorAll('[data-env]').forEach(tr => {
+    const e = state.envelopes.find(x => x.id === tr.dataset.env); if (!e) return;
+    tr.querySelectorAll('[data-ef]').forEach(i => i.onchange = () => { const f = i.dataset.ef; e[f] = f === 'amount' ? parseMoney(i.value) : i.value.trim(); save(); if (f !== 'name' && f !== 'note') renderEnvelopes(); });
+    tr.querySelector('[data-env-del]').onclick = () => removeWithUndo(state.envelopes, e.id, e.name);
+  });
+  root.querySelector('#envSheet').onclick = ev => syncToSheet(ev.target);
+  root.querySelector('#envCsv').onclick = () => { const rows = sheetTabs()['Phong bì']; download(`phong-bi-${todayISO()}.csv`, '﻿' + rows.map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv'); };
+}
+
+// ---------- Lưu lên Google Sheet (chốt 15/12/2026) ----------
+// Chạy qua kết nối Google Sheets của claude.ai (capability mcp) khi mở app trong claude.ai. Mở ở chỗ khác → không có kết nối, tự tải CSV thay thế.
+function sheetTabs() {
+  const envs = [...(state.envelopes || [])].sort((x, y) => (x.createdAt || '').localeCompare(y.createdAt || ''));
+  return {
+    'Phong bì': [['Người gửi', 'Hình thức', 'Của', 'Giá trị (₫)', 'Ghi chú', 'Ngày ghi'], ...envs.map(e => [e.name || '', envMethodLabel(e.method), envSideLabel(e.side), Number(e.amount) || 0, e.note || '', e.createdAt ? e.createdAt.slice(0, 10) : ''])],
+    'Khách mời': [['Tên', 'SĐT', 'Khách của', 'Nhóm', 'Số người', 'Mời dự', 'Kênh mời', 'Đã mời', 'Xác nhận', 'Mức', 'Bàn', 'Ghi chú'], ...state.guests.map(g => [g.name || '', g.phone || '', catLabel(guestOwnerId(g)), catLabel(g.groupId), g.headcount || 1, (g.eventIds || []).map(id => evById(id)?.name || '').filter(Boolean).join(', '), g.channelId ? catLabel(g.channelId) : '', g.invited ? 'x' : '', g.statusId ? catLabel(g.statusId) : '', g.tierId ? catLabel(g.tierId) : '', g.table || '', g.note || ''])],
+    'Việc': [['Việc', 'Sự kiện', 'Phụ trách', 'Hạn', 'Tiến độ %', 'Quan trọng', 'Ghi chú'], ...state.tasks.map(t => [t.title || '', t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung', t.assigneeId ? catLabel(t.assigneeId) : '', taskDeadline(t) || '', t.progress || 0, t.important ? 'x' : '', t.note || ''])],
+    'Chi phí': [['Sản phẩm / dịch vụ', 'Sự kiện', 'Hạng mục', 'Nhà cung cấp', 'Dự kiến (₫)', 'Đã trả (₫)', 'Ghi chú'], ...state.expenses.map(e => [e.title || '', e.eventId ? evById(e.eventId)?.name || '' : '', e.categoryId ? catLabel(e.categoryId) : '', e.vendorId ? catLabel(e.vendorId) : '', Number(e.planned) || 0, expPaid(e), e.note || ''])],
+    'Ghi chú': [['Ghi chú', 'Nguồn', 'Ngày'], ...(state.notes || []).map(n => [n.text || '', 'Ghi chú thêm', n.createdAt ? n.createdAt.slice(0, 10) : '']), ...state.tasks.filter(t => (t.note || '').trim()).map(t => [t.note.trim(), 'Việc: ' + t.title + (t.eventId ? ' (' + (evById(t.eventId)?.name || '') + ')' : ''), taskDeadline(t) || '']), ...state.events.filter(e => (e.note || '').trim()).map(e => [e.note.trim(), 'Sự kiện: ' + e.name, e.date || ''])],
+  };
+}
+function exportCSVs() { const tabs = sheetTabs(); for (const name in tabs) download(`wedding-plan-${name.toLowerCase().replace(/\s+/g, '-')}-${todayISO()}.csv`, '﻿' + tabs[name].map(r => r.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n'), 'text/csv'); }
+async function getMcp() { try { if (window.claude && typeof claude.use === 'function') return await claude.use('mcp'); } catch (e) { console.warn('mcp', e); } return null; }
+async function syncToSheet(btn) {
+  const id = (state.settings.sheetId || '').trim();
+  if (!id) { toast('Chưa có mã Google Sheet — vào Cài đặt điền.'); return; }
+  const mcp = await getMcp();
+  if (!mcp) { toast('Chỉ lưu thẳng lên Google Sheet được khi mở app trong claude.ai. Đang tải file CSV thay thế…'); exportCSVs(); return; }
+  const call = async (tool, input) => {
+    let r;
+    if (typeof mcp.server === 'function') { const srv = await mcp.server('Google Sheets'); if (srv && typeof srv[tool] === 'function') r = await srv[tool](input); }
+    if (r === undefined) { const res = await mcp.callTool('Google Sheets', tool, input); r = res && res.payload !== undefined ? res.payload : res; }
+    return r && r.content !== undefined ? r.content : r;
+  };
+  const old = btn ? btn.textContent : ''; if (btn) { btn.disabled = true; btn.textContent = 'Đang lưu…'; }
+  try {
+    const tabs = sheetTabs();
+    const meta = await call('get_spreadsheet', { spreadsheetId: id, fields: ['sheets.properties.sheetId', 'sheets.properties.title'] });
+    const sheets = {}; (meta.sheets || []).forEach(s => { sheets[s.properties.title] = s.properties.sheetId; });
+    const missing = Object.keys(tabs).filter(n => sheets[n] === undefined);
+    if (missing.length) {
+      const r = await call('update_spreadsheet', { spreadsheetId: id, requests: missing.map(n => ({ addSheet: { properties: { title: n } } })) });
+      (r.replies || []).forEach(x => { if (x.addSheet) sheets[x.addSheet.properties.title] = x.addSheet.properties.sheetId; });
+    }
+    // xoá nội dung cũ rồi ghi đè toàn bộ — mỗi lần lưu là bản chụp đầy đủ mới nhất
+    await call('update_spreadsheet', { spreadsheetId: id, requests: Object.keys(tabs).map(n => ({ updateCells: { range: { sheetId: sheets[n] }, fields: 'userEnteredValue' } })) });
+    for (const n of Object.keys(tabs)) await call('update_values', { spreadsheetId: id, range: `'${n}'!A1`, values: tabs[n] });
+    state.settings.lastSheetSync = new Date().toLocaleString('vi-VN'); save(); render(); toast('Đã lưu toàn bộ dữ liệu lên Google Sheet');
+  } catch (e) {
+    console.warn('sync sheet', e);
+    const code = e && e.code ? ` (${e.code})` : '';
+    toast('Không lưu được lên Google Sheet' + code + '. Kiểm tra mã Sheet ở Cài đặt và kết nối Google Sheets trong claude.ai.');
+  } finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
 }
 
 // ---------- Router ----------
@@ -891,7 +1059,7 @@ function render() {
   const [tab, sub] = hash.split('/');
   document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   renderTopbar();
-  ({ overview: () => renderOverview(sub), plan: () => renderPlan(sub), guests: renderGuests, settings: renderSettings }[tab] || (() => renderOverview()))();
+  ({ overview: () => renderOverview(sub), plan: () => renderPlan(sub), guests: renderGuests, envelopes: renderEnvelopes, settings: renderSettings }[tab] || (() => renderOverview()))();
   closeNav();
 }
 const sidebar = document.getElementById('sidebar'), scrim = document.getElementById('scrim');
@@ -899,7 +1067,7 @@ function closeNav() { sidebar.classList.remove('open'); scrim.hidden = true; }
 document.getElementById('openNav').onclick = () => { sidebar.classList.add('open'); scrim.hidden = false; };
 scrim.onclick = closeNav;
 window.addEventListener('hashchange', () => { document.getElementById('view').scrollTop = 0; render(); });
-document.getElementById('quickAdd').onclick = () => { const tab = location.hash.split('/')[1]; if (tab === 'guests') guestForm(); else { location.hash = '#/plan'; setTimeout(() => view().querySelector('[data-add-for]')?.focus(), 50); } };
+document.getElementById('quickAdd').onclick = () => { const tab = location.hash.split('/')[1]; if (tab === 'guests') guestForm(); else if (tab === 'envelopes') view().querySelector('#envAdd [data-ef=name]')?.focus(); else { location.hash = '#/plan'; setTimeout(() => view().querySelector('[data-add-for]')?.focus(), 50); } };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('modalRoot').innerHTML = ''; });
 // Cập nhật nhãn âm lịch ngay khi chọn ngày ở bất kỳ ô date nào
 document.addEventListener('input', e => { const t = e.target; if (t && t.tagName === 'INPUT' && t.type === 'date') { const w = t.closest('.date-wrap'); if (w) { const lu = w.querySelector('.luna'); if (lu) lu.textContent = lunarShort(t.value); } } });
@@ -915,6 +1083,8 @@ document.addEventListener('input', e => { const t = e.target; if (t && t.tagName
     if (t.prepDays == null && t.startDate) { const _dl = taskDeadline(t); if (_dl) { const _d = daysDiff(t.startDate, _dl); if (_d != null && _d >= 0) t.prepDays = _d; } }
   });
   state.events.forEach(e => { delete e.budgetLimit; });
+  state.notes = state.notes || []; state.envelopes = state.envelopes || [];
+  if (state.settings.sheetId === undefined) state.settings.sheetId = DEFAULT_SHEET_ID;
   if (!state.settings.lastBackup || (Date.now() - (state.settings.lastBackupTs || 0)) > 7 * 86400000) { /* nhắc nhẹ trong Cài đặt, không chặn */ }
   render();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
