@@ -373,7 +373,6 @@ function renderOverview(mode) {
   const goStatus = cats('guestStatus').find(c => c.label === 'Đi');
   const confirmed = guests.filter(g => goStatus && g.statusId === goStatus.id);
   const seats = guestSeats(), tables = Math.ceil(seats / (state.settings.seatsPerTable || 10));
-  const attention = tasks.filter(t => ['late', 'soon'].includes(taskStatus(t))).sort((a, b) => ({ late: 0, soon: 1 }[taskStatus(a)] - { late: 0, soon: 1 }[taskStatus(b)]) || (taskDeadline(a) || '').localeCompare(taskDeadline(b) || ''));
   const shortGroups = cats('guestGroup').map(c => ({ c, n: guests.filter(g => g.groupId === c.id).length })).filter(x => x.c.expected && x.n < x.c.expected).sort((a, b) => (a.n / a.c.expected) - (b.n / b.c.expected));
 
   const seg = `<div class="seg"><button data-mode="now" class="${mode !== 'timeline' ? 'on' : ''}">Đang làm</button><button data-mode="timeline" class="${mode === 'timeline' ? 'on' : ''}">Timeline</button></div>`;
@@ -420,8 +419,7 @@ function renderOverview(mode) {
         note: `${filledPlanned ? `Bằng <b>${Math.round(paid / filledPlanned * 100)}%</b> so với dự kiến đã ghi (${fmtTr(filledPlanned)}).` : ''}${budOver.length ? ` <b class="over">⚠ Chi vượt dự kiến: ${budOver.map(r => esc(r.label)).join(', ')}.</b>` : ''}${dueSoon.length ? ` Sắp phải trả ${fmtTr(sum(dueSoon, x => x.i.amount))} trong 14 ngày.` : ''}`,
       })}
     </div>
-    <div class="cols-2">
-      <div class="card"><div class="card-head"><h3>Việc cần chú ý</h3></div><div class="card-body">${attention.length ? attention.slice(0, 8).map(t => `<div class="list-row clickable" data-task="${t.id}"><div class="t"><div class="title">${esc(t.title)}</div><div class="meta">${esc(t.eventId ? evById(t.eventId)?.name || '' : 'Việc chung')}${t.assigneeId ? ' · ' + esc(catLabel(t.assigneeId)) : ''} · hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%</div></div>${statusPill(t)}</div>`).join('') : '<div class="empty">Không có việc nào cần chú ý. Tốt!</div>'}</div></div>
+    <div class="cols-3 ov-bottom">
       <div class="card"><div class="card-head"><h3>Khách mời</h3><a class="btn ghost sm" href="#/guests">Mở Khách mời</a></div>
         <div class="card-body pad" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center">
           <div><div class="num" style="font-family:var(--font-display);font-size:1.4rem;font-weight:600">${guests.length}<span class="faint" style="font-size:.9rem">/${expectedTotal}</span></div><div class="small muted">đã nhập / dự kiến</div></div>
@@ -430,8 +428,8 @@ function renderOverview(mode) {
         </div>
         ${shortGroups.length ? `<div class="card-body" style="border-top:1px solid var(--border)"><div class="list-row"><div class="t"><div class="title">Nhóm còn sót</div><div class="meta">${shortGroups.slice(0, 3).map(x => `${esc(x.c.label)}: ${x.n}/${x.c.expected}`).join(' · ')}</div></div><span class="pill warn">${shortGroups.length} nhóm</span></div></div>` : ''}
       </div>
-    </div>
-    ${notesCardHTML()}</section>`;
+      ${notesCardHTML()}
+    </div></section>`;
   bindNotesCard(view());
   view().querySelectorAll('[data-mode]').forEach(b => b.onclick = () => renderOverview(b.dataset.mode));
   view().querySelectorAll('[data-task]').forEach(el => el.onclick = () => { location.hash = '#/plan'; });
@@ -927,13 +925,11 @@ function notesCardHTML() {
     if (evNote) fromTasks += `<div class="note-row src" data-go-plan><span class="body"><b>Sự kiện</b> — ${esc(evNote)}</span></div>`;
     tasks.forEach(t => { nTask++; fromTasks += `<div class="note-row src" data-go-plan title="${esc(t.title)} · hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%"><span class="body"><b>${esc(t.title)}</b> — ${esc(t.note.trim())}</span><span class="meta">${fmtDs(taskDeadline(t))}</span></div>`; });
   });
-  return `<div class="cols-eq notes-2">
-    <div class="card"><div class="card-head"><h3>Ghi chú từ việc trong sự kiện</h3><span class="small faint">${nTask} việc có ghi chú · bấm để mở Kế hoạch</span></div>
+  return `<div class="card note-card"><div class="card-head"><h3>Ghi chú từ việc trong sự kiện</h3><span class="small faint">${nTask} việc có ghi chú · bấm để mở Kế hoạch</span></div>
       <div class="card-body">${fromTasks || '<div class="empty">Chưa có. Ghi chú viết ở dòng việc trong Kế hoạch sẽ tự hiện ở đây.</div>'}</div></div>
-    <div class="card"><div class="card-head"><h3>Ghi chú riêng</h3><span class="small faint">${notes.length} ghi chú</span></div>
+    <div class="card note-card"><div class="card-head"><h3>Ghi chú riêng</h3><span class="small faint">${notes.length} ghi chú</span></div>
       <form class="ov-quickadd" id="noteAdd"><span class="plus">+</span><input name="ntext" autocomplete="off" placeholder="Thêm ghi chú… (Enter)"></form>
-      <div class="card-body">${own || '<div class="empty">Chưa có ghi chú riêng.</div>'}</div></div>
-  </div>`;
+      <div class="card-body">${own || '<div class="empty">Chưa có ghi chú riêng.</div>'}</div></div>`;
 }
 function bindNotesCard(root) {
   const f = root.querySelector('#noteAdd');

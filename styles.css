@@ -3,7 +3,7 @@
   /* BỘ NHẬN DIỆN CƯỚI — chốt 15/12/2026 (dùng chung với trang thiệp cưới online)
      Burgundy #800020 ~30% · Cream #FFF5E1 ~60% · Heavenly #95baeb ~10% (chỉ nền/trang trí) · chữ nâu đậm #3B2A24 */
   --bg:#FFF5E1; --bg-elevated:#FFFFFF; --bg-sidebar:#800020; --bg-sunken:#F6EBD3;
-  --ink:#3B2A24; --ink-soft:#6F5A50; --ink-faint:#A08D83;
+  --ink:#3B2A24; --ink-soft:#6F5A50; --ink-faint:#8C7A70;
   --border:rgba(128,0,32,.12); --border-strong:rgba(128,0,32,.24);
   --accent:#800020; --accent-ink:#FFF5E1; --accent-soft:rgba(128,0,32,.08); --accent-soft-ink:#800020;
   --accent-deep:#800020; --accent-hover:rgba(128,0,32,.06);
@@ -202,15 +202,6 @@ a{color:var(--accent);}
 /* plan */
 .event-block{background:var(--bg-elevated);border:1px solid var(--border);border-radius:var(--radius-l);box-shadow:var(--shadow);margin-bottom:16px;overflow:hidden;border-left:5px solid var(--border-strong);}
 .event-block.main{border-left-color:var(--accent);}
-.event-block.main .event-head{background:var(--accent);color:var(--accent-ink);}
-.event-block.main .event-head h2,.event-block.main .event-head .date,.event-block.main .event-head .mini-prog,.event-block.main .event-head .head-money,.event-block.main .event-head .btn.icon-btn{color:var(--accent-ink);}
-.event-block.main .event-head h2:hover{color:#fff;}
-.event-block.main .event-head .head-money .num.accent{color:var(--accent-ink);}
-.event-block.main .event-head input.inline{color:var(--on-accent-soft);}
-.event-block.main .event-head input.inline:hover,.event-block.main .event-head input.inline:focus{background:var(--accent-ink);color:var(--ink);border-color:var(--accent-ink);}
-.event-block.main .event-head .bar-track{background:var(--on-accent-line);}
-.event-block.main .event-head .bar-fill{background:var(--accent-ink);}
-.event-block.main .event-head .pill.accent{background:var(--accent-ink);color:var(--accent);}
 .event-block.sub{border-left-color:var(--gold);}
 .event-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);flex-wrap:wrap;background:var(--accent-soft);}
 .event-head h2{font-size:1.35rem;cursor:pointer;color:var(--accent);}
@@ -554,8 +545,8 @@ table.tbl{width:100%;border-collapse:collapse;}
 
 
 /* ===== Ghi chú ở Tổng quan (chốt 15/12/2026): 2 khu cạnh nhau, gọn — trái: từ việc trong sự kiện; phải: ghi chú riêng ===== */
-.notes-2 .card{margin-bottom:0;}
-.notes-2 .card-body{max-height:320px;overflow-y:auto;}
+.note-card{margin-bottom:0;}
+.note-card .card-body{max-height:300px;overflow-y:auto;}
 .note-row{display:flex;align-items:center;gap:8px;padding:5px 14px;border-bottom:1px solid var(--border);font-size:.88rem;line-height:1.35;}
 .note-row:last-child{border-bottom:none;}
 .note-row .note-text{flex:1;min-width:0;border:1px solid transparent;border-radius:6px;padding:3px 6px;background:none;font-size:.88rem;color:var(--ink);outline:none;}
@@ -567,7 +558,7 @@ table.tbl{width:100%;border-collapse:collapse;}
 .note-row .body b{font-weight:700;color:var(--accent);}
 .note-row .btn.icon-btn{padding:3px;}
 .note-grp{padding:5px 14px 3px;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-bottom:1px solid var(--border);}
-.notes-2 .ov-quickadd{margin:10px 14px;padding:6px 10px;}
+.note-card .ov-quickadd{margin:10px 14px;padding:6px 10px;}
 
 /* ===== Kiểm phong bì (chốt 15/12/2026) ===== */
 .env-form{display:grid;grid-template-columns:1.4fr 1fr .8fr 1fr 1.2fr auto;gap:8px;align-items:end;padding:14px 18px;}
@@ -615,14 +606,14 @@ button,input,select,textarea,::placeholder{font-family:var(--font-body);}
 .mobile-bar .brand-mini{font-family:var(--font-script);font-size:1.6rem;font-weight:400;}
 .brand .sub{font-family:var(--font-script-vn);font-size:1rem;line-height:1.2;color:var(--on-accent-soft);}
 .panel-head h1{font-family:var(--font-script-vn);font-size:28px;font-weight:400;line-height:1.15;color:var(--accent);}
-.cd-ev-top .sc,.eo-name{font-family:var(--font-script-vn);font-weight:400;}
-.cd-ev-top .sc{font-size:1.15rem;}
+
+
 .eo-name{font-size:1.3rem;}
 .card-head h3{font-size:18px;color:var(--accent);}
 .modal-head h2{font-size:18px;}
 .stat-card .k,.field label,.g-detail label,.section-title,.fbar-lbl,.o-nhap label,.t-money-box label,.tbl th{font-size:12px;}
 .small,.stat-card .d,.list-row .meta,.muted.small{font-size:13px;}
-.cd-ev-days{font-size:32px;line-height:1.05;}
+
 
 /* Thẻ: bo 8px, viền burgundy 12%, bóng rất nhẹ, padding ≥16px */
 .card,.stat-card,.event-block,.table-wrap,.g-sect,.fbar,.ov-quickadd{border-color:var(--border);box-shadow:var(--shadow);}
@@ -632,13 +623,6 @@ button,input,select,textarea,::placeholder{font-family:var(--font-body);}
 /* Đầu thẻ / nhãn phân vùng: Cream đậm, chữ burgundy — KHÔNG phủ đỏ đặc nữa (chỉ thẻ lễ gần nhất mới đỏ đặc) */
 .card-head{background:var(--bg-sunken);}
 .g-head{background:var(--bg-sunken);}
-.event-block.main .event-head{background:var(--bg-sunken);color:var(--ink);}
-.event-block.main .event-head h2{color:var(--accent);}
-.event-block.main .event-head .date,.event-block.main .event-head .mini-prog,.event-block.main .event-head .head-money,.event-block.main .event-head .btn.icon-btn{color:var(--ink-soft);}
-.event-block.main .event-head input.inline{color:var(--ink-soft);}
-.event-block.main .event-head .bar-track{background:rgba(128,0,32,.1);}
-.event-block.main .event-head .bar-fill{background:var(--accent);}
-.event-block.main .event-head .pill.accent{background:var(--accent);color:var(--accent-ink);}
 .event-block.main{border-left-color:var(--accent);}
 .event-block.sub{border-left-color:var(--heavenly);}
 
@@ -689,12 +673,96 @@ button,input,select,textarea,::placeholder{font-family:var(--font-body);}
 
 /* Chỉnh sau khi xem thật: dòng tên lễ trên thẻ đếm ngược burgundy phải rõ, chữ script mảnh nên cần sáng + to hơn */
 .cd-ev.next .cd-ev-top{color:rgba(255,245,225,.92);}
-.cd-ev-top .sc{font-size:1.3rem;}
-.cd-ev.next{padding:7px 16px;}
+
+
 
 /* Chữ script mảnh nên trên nền burgundy phải đậm + sáng hẳn mới đọc rõ */
-.cd-ev-top .sc{font-weight:600;}
-.cd-ev.next .cd-ev-top{color:rgba(255,245,225,.95);font-size:13px;}
-.cd-ev.next .cd-ev-top .sc{color:#FFF5E1;}
+
+
+
 .brand .sub{color:rgba(255,245,225,.85);}
 .event-block.next .event-head h2{font-weight:600;}
+
+
+/* Tổng quan xếp lại 15/12: bỏ thẻ "Việc cần chú ý", hàng dưới = Khách mời + 2 thẻ ghi chú trên 1 lưới 3 cột;
+   dải 5 ô đếm trải đều hết hàng thay vì để ô "Quá hạn" trơ một mình. */
+.stat-grid{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));}
+.cols-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:start;}
+.cols-3 > .card{margin-bottom:0;}
+.ov-bottom .card-head .btn{margin-left:auto;}
+@media (max-width:1180px){ .cols-3{grid-template-columns:1fr 1fr;} }
+@media (max-width:860px){ .cols-3{grid-template-columns:1fr;} .stat-grid{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));} }
+
+/* Sửa lỗi đè CSS: thẻ đếm ngược lễ gần nhất mang cả 2 lớp "next main" nên bị .cd-ev.main (viết sau,
+   cùng độ ưu tiên) kéo về nền trắng → chữ kem rơi trên nền trắng, gần như mất chữ. */
+.cd-ev.next,.cd-ev.next.main{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);}
+.cd-ev.next.main .cd-ev-top{color:rgba(255,245,225,.95);}
+.cd-ev.next.main .cd-ev-top .sc,.cd-ev.next.main .cd-ev-days{color:#FFF5E1;}
+
+
+/* =====================================================================
+   RÀ LẠI 15/12 (anh yêu cầu): đếm ngược đầu trang gọn như cũ + font UTM;
+   khối sự kiện ở Kế hoạch lấy burgundy làm chuẩn, chữ bên trong phải khác màu nền.
+   ===================================================================== */
+
+/* --- Dải đếm ngược đầu trang: gọn, chữ UTM, KHÔNG dùng font script --- */
+.cd-events{gap:8px;}
+.cd-ev{padding:5px 11px;border-radius:8px;line-height:1.3;background:var(--bg-elevated);border:1px solid var(--border);}
+.cd-ev-top{font-size:.72rem;font-weight:600;color:var(--ink-soft);}
+.cd-ev-top .sc{font-family:var(--font-body);font-size:.72rem;font-weight:700;color:var(--accent);}
+.cd-ev-days{font-size:.95rem;font-weight:700;color:var(--accent);}
+/* lễ gần nhất: nền burgundy, mọi chữ bên trong màu kem */
+.cd-ev.next,.cd-ev.next.main{background:var(--accent);border-color:var(--accent);}
+.cd-ev.next .cd-ev-top,.cd-ev.next.main .cd-ev-top{color:rgba(255,245,225,.8);}
+.cd-ev.next .cd-ev-top .sc,.cd-ev.next.main .cd-ev-top .sc,
+.cd-ev.next .cd-ev-days,.cd-ev.next.main .cd-ev-days{color:#FFF5E1;}
+
+/* --- Khối sự kiện ở Kế hoạch --- */
+/* Mặc định: đầu khối nền cream đậm, tiêu đề burgundy, chữ phụ nâu */
+.event-block .event-head{background:var(--bg-sunken);color:var(--ink);}
+.event-block .event-head h2{color:var(--accent);font-family:var(--font-display);}
+.event-block .event-head h2:hover{color:var(--accent-deep);}
+.event-block .event-head .date,.event-block .event-head .mini-prog,
+.event-block .event-head .head-money{color:var(--ink-soft);}
+.event-block .event-head .head-money .num,.event-block .event-head .head-money .num.accent{color:var(--accent);}
+.event-block .event-head .btn.icon-btn{color:var(--ink-faint);}
+.event-block .event-head input.inline{color:var(--ink);}
+.event-block .event-head input.inline::placeholder{color:var(--ink-faint);}
+.event-block .event-head .bar-track{background:rgba(128,0,32,.12);}
+.event-block .event-head .bar-fill{background:var(--accent);}
+.event-block .event-head .pill.accent{background:var(--accent);color:var(--accent-ink);}
+.event-block .event-head .pill.gold{background:var(--heavenly);color:var(--heavenly-ink);}
+
+/* Lễ gần nhất: nền burgundy đặc — MỌI chữ bên trong chuyển sang kem, pill đảo ngược */
+.event-block.next .event-head{background:var(--accent);color:var(--accent-ink);}
+.event-block.next .event-head h2,
+.event-block.next .event-head .date,
+.event-block.next .event-head .mini-prog,
+.event-block.next .event-head .head-money,
+.event-block.next .event-head .head-money .num,
+.event-block.next .event-head .head-money .num.accent,
+.event-block.next .event-head .btn.icon-btn,
+.event-block.next .event-head input.inline{color:#FFF5E1;}
+.event-block.next .event-head h2:hover{color:#fff;}
+.event-block.next .event-head input.inline::placeholder{color:rgba(255,245,225,.6);}
+.event-block.next .event-head input.inline:hover,
+.event-block.next .event-head input.inline:focus{background:#FFF5E1;color:var(--ink);border-color:#FFF5E1;}
+.event-block.next .event-head .bar-track{background:rgba(255,245,225,.22);}
+.event-block.next .event-head .bar-fill{background:#FFF5E1;}
+.event-block.next .event-head .pill,
+.event-block.next .event-head .pill.accent,
+.event-block.next .event-head .pill.ok,
+.event-block.next .event-head .pill.gold,
+.event-block.next .event-head .pill.neutral{background:#FFF5E1;color:var(--accent);}
+
+/* Tên sự kiện ở Tổng quan cũng về font UTM cho dễ đọc */
+.eo-name{font-family:var(--font-display);font-weight:700;font-size:1.05rem;color:var(--accent);}
+.event-ov-row.hero .eo-name{color:#FFF5E1;}
+
+/* Nhãn âm lịch trong khối nền burgundy phải là chữ kem (trước đây là burgundy trên burgundy → mất chữ) */
+.event-block.next .event-head .luna,
+.event-ov-row.hero .luna,
+.cd-ev.next .luna{color:#FFF5E1;}
+/* Thẻ đếm ngược không được co lại (đang bị cắt mất ngày) — hết chỗ thì xuống hàng */
+.cd-ev{flex:0 0 auto;}
+.cd-ev-days{white-space:nowrap;}
