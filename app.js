@@ -349,7 +349,7 @@ function renderTopbar() {
   const main = upcoming.find(e => e.kind === 'main');
   let html = `<div class="cd-today">Hôm nay <b>${fmtDs(today, true)}</b> · ${lunarFull(today)}</div>`;
   if (upcoming.length) {
-    html += `<div class="cd-events">${upcoming.map(e => `<div class="cd-ev ${e.kind === 'main' ? 'main' : ''}"><div class="cd-ev-top">${esc(e.name)} · ${fmtDs(e.date, true)}</div><div class="cd-ev-days">còn ${daysDiff(today, e.date)} ngày</div></div>`).join('')}</div>`;
+    html += `<div class="cd-events">${upcoming.map((e, i) => `<div class="cd-ev ${i === 0 ? 'next' : ''} ${e.kind === 'main' ? 'main' : ''}"><div class="cd-ev-top"><span class="sc">${esc(e.name)}</span> · ${fmtDs(e.date, true)}</div><div class="cd-ev-days">còn ${daysDiff(today, e.date)} ngày</div></div>`).join('')}</div>`;
   } else html += `<div class="cd-events"><span class="label">Chưa đặt ngày sự kiện — vào Kế hoạch bấm tên sự kiện để đặt ngày.</span></div>`;
   document.getElementById('countdown').innerHTML = html;
   document.getElementById('brandSub').textContent = state.settings.coupleName || '';
@@ -388,10 +388,11 @@ function renderOverview(mode) {
   }
 
   // Thẻ "Sự kiện" gộp: đếm ngược + tiến độ việc + ngân sách của từng sự kiện, 1 chỗ duy nhất
+  const nextEvId = sortedEvents().filter(e => e.date && e.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0]?.id;
   const evRows = sortedEvents().map(e => {
     const n = tasks.filter(t => t.eventId === e.id).length, p = eventProgress(e.id);
     const cd = countdownInfo(e); const m = eventMoney(e.id);
-    return `<div class="event-ov-row"><div class="eo-head"><span class="eo-name">${esc(e.name)}</span><span class="pill ${cd.cls}">${cd.text}</span><span class="eo-sub">${e.date ? fmtD(e.date, true) : ''}${e.date ? ' · ' : ''}${n} việc · tiến độ ${p}%</span></div>
+    return `<div class="event-ov-row ${e.id === nextEvId ? 'hero' : ''}"><div class="eo-head"><span class="eo-name">${esc(e.name)}</span><span class="pill ${cd.cls}">${cd.text}</span><span class="eo-sub">${e.date ? fmtD(e.date, true) : ''}${e.date ? ' · ' : ''}${n} việc · tiến độ ${p}%</span></div>
       <div class="bar-track"><div class="bar-fill ${e.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div>
       ${(m.planned || m.paid) ? `<div class="eo-money"><span class="eo-money-labels"><span>Dự kiến <b class="num">${fmtTr(m.planned)}</b></span><span>Đã chi <b class="num ${m.paid > m.planned && m.planned ? 'over' : ''}">${fmtTr(m.paid)}</b></span></span>${bulletChart(m.planned, m.paid, { compact: true })}</div>` : ''}
     </div>`;
@@ -402,7 +403,7 @@ function renderOverview(mode) {
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Tổng quan</h1><p>Tiến độ việc, ngân sách và khách mời — gộp từ mọi sự kiện.</p></div><div class="actions">${seg}</div></div>
     <form class="ov-quickadd" id="ovAdd"><span class="plus">+</span><input name="ovtitle" autocomplete="off" placeholder="Thêm việc nhanh vào Việc chung… (Enter). Gắn người: @Minh · Vào Kế hoạch để gắn sự kiện"></form>
     <div class="stat-grid">
-      <div class="stat-card hero"><div class="k">Tiến độ chung</div><div class="v">${overall}%</div><div class="d">${tasks.length} việc</div></div>
+      <div class="stat-card"><div class="k">Tiến độ chung</div><div class="v accent">${overall}%</div><div class="d">${tasks.length} việc</div></div>
       <div class="stat-card"><div class="k"><span class="statedot todo"></span>Chưa làm</div><div class="v">${st3.todo}</div><div class="d">chưa bắt đầu</div></div>
       <div class="stat-card"><div class="k"><span class="statedot doing"></span>Đang làm</div><div class="v ${st3.doing ? 'warn' : ''}">${st3.doing}</div><div class="d">đang thực hiện</div></div>
       <div class="stat-card"><div class="k"><span class="statedot done"></span>Đã xong</div><div class="v ok">${st3.done}</div><div class="d">trên ${tasks.length} việc</div></div>
@@ -447,6 +448,8 @@ function renderPlan() {
 }
 
 function renderPlanList() {
+  const _today = todayISO();
+  const nextEvId = sortedEvents().filter(e => e.date && e.date >= _today).sort((a, b) => a.date.localeCompare(b.date))[0]?.id;
   const blocks = [...sortedEvents().map(e => ({ ev: e, tasks: state.tasks.filter(t => t.eventId === e.id) })), { ev: null, tasks: state.tasks.filter(t => !t.eventId) }];
   const html = blocks.map(({ ev, tasks }) => {
     const p = ev ? eventProgress(ev.id) : eventProgress(null);
@@ -460,7 +463,7 @@ function renderPlanList() {
         <span class="pill ${ev.coupleOnly ? 'neutral' : 'ok'} clickable-pill" data-ev-couple="${ev.id}" title="Bấm để đổi: khách mời có được chọn dự sự kiện này không">${ev.coupleOnly ? 'Riêng của mình' : 'Có mời khách'}</span>`
       : `<h2>Việc chung</h2><span class="date">Không thuộc sự kiện nào</span>`;
     const money = (m.planned || m.paid) ? `<span class="head-money" title="Tổng dự kiến chi: ${fmtMoney(m.planned)} · Đã chi thực tế: ${fmtMoney(m.paid)}"><span class="hm">Dự kiến <b class="num">${fmtTr(m.planned)}</b></span><span class="hm">Thực tế <b class="num ${m.paid > m.planned && m.planned ? 'over' : 'accent'}">${fmtTr(m.paid)}</b></span></span>` : '';
-    return `<div class="event-block ${ev ? ev.kind : 'general'}">
+    return `<div class="event-block ${ev ? ev.kind : 'general'}${ev && ev.id === nextEvId ? ' next' : ''}">
       <div class="event-head">${head}<span class="spacer"></span>${money}<div class="mini-prog"><span>${p}%</span><div class="bar-track"><div class="bar-fill ${ev?.kind === 'sub' ? 'gold' : ''} ${p >= 100 ? 'ok' : ''}" style="width:${p}%"></div></div></div>${ev ? `<button class="btn icon-btn" data-ev-del="${ev.id}" title="Xoá sự kiện">✕</button>` : ''}</div>
       ${rows}
       <div class="add-task"><span>+</span><input data-add-for="${ev ? ev.id : ''}" placeholder="Thêm việc${ev ? ' cho ' + esc(ev.name) : ' chung'}… (Enter). Mẹo: @Nhà trai 15/3 để gắn người & hạn"></div>
@@ -967,7 +970,7 @@ function renderEnvelopes() {
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kiểm phong bì</h1><p>Sau cưới ghi từng người: tên, hình thức gửi, giá trị, của vợ hay chồng. Bấm "Lưu lên Google Sheet" để giữ bản ngoài máy.</p></div>
       <div class="actions"><button class="btn sm" id="envSheet">Lưu lên Google Sheet</button><button class="btn sm ghost" id="envCsv">Tải file CSV</button></div></div>
     <div class="stat-grid env-sum">
-      <div class="stat-card hero"><div class="k">Tổng mừng cưới</div><div class="v big accent num">${fmtMoney(total)}</div><div class="d">${all.length} lượt</div></div>
+      <div class="stat-card"><div class="k">Tổng mừng cưới</div><div class="v big accent num">${fmtMoney(total)}</div><div class="d">${all.length} lượt</div></div>
       ${byM.filter(m => m.k !== 'khac' || m.n).map(m => `<div class="stat-card"><div class="k">${esc(m.l)}</div><div class="v num">${fmtMoney(m.v)}</div><div class="d">${m.n} lượt</div></div>`).join('')}
       ${byS.map(s => `<div class="stat-card"><div class="k">Khách của ${esc(s.l).toLowerCase()}</div><div class="v num">${fmtMoney(s.v)}</div><div class="d">${s.n} lượt · ${total ? Math.round(s.v / total * 100) : 0}%</div></div>`).join('')}
     </div>

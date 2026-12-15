@@ -1,21 +1,29 @@
 :root{
-  /* Chốt 15/12/2026: màu chủ đạo ĐỎ BURGUNDY (sidebar, đầu bảng, chip chính đều phủ đỏ), be nhạt hơn bản cũ, font UTM Avo */
-  --bg:#FBF6EE; --bg-elevated:#FFFFFF; --bg-sidebar:#7A1F2E; --bg-sunken:#F6EFE4;
-  --ink:#3A2A20; --ink-soft:#8A7765; --ink-faint:#B5A590;
-  --border:#ECDFCB; --border-strong:#DCCAAE;
-  --accent:#7A1F2E; --accent-ink:#FBEFE8; --accent-soft:#F1DCDB; --accent-soft-ink:#6B1826; /* burgundy (anh chốt 15/12) */
-  --accent-deep:#5E1522; --on-accent-soft:rgba(251,239,232,.72); --on-accent-faint:rgba(251,239,232,.45); --on-accent-line:rgba(251,239,232,.16);
-  --success:#49744F; --success-bg:#E4EDDD;
-  --warning:#A9722E; --warning-bg:#F3E3C7;
-  --danger:#9A2D2D; --danger-bg:#F5DEDA;
-  --gold:#C9A05C;
-  --series-1:#2a78d6; --series-2:#eb6834; --series-3:#1baf7a; --series-4:#eda100; --series-5:#e87ba4; --series-6:#008300;
-  --status-critical:#d03b3b;
-  --shadow:0 1px 2px rgba(58,42,32,.06), 0 8px 24px -16px rgba(58,42,32,.18);
-  --radius-s:8px; --radius-m:12px; --radius-l:18px;
+  /* BỘ NHẬN DIỆN CƯỚI — chốt 15/12/2026 (dùng chung với trang thiệp cưới online)
+     Burgundy #800020 ~30% · Cream #FFF5E1 ~60% · Heavenly #95baeb ~10% (chỉ nền/trang trí) · chữ nâu đậm #3B2A24 */
+  --bg:#FFF5E1; --bg-elevated:#FFFFFF; --bg-sidebar:#800020; --bg-sunken:#F6EBD3;
+  --ink:#3B2A24; --ink-soft:#6F5A50; --ink-faint:#A08D83;
+  --border:rgba(128,0,32,.12); --border-strong:rgba(128,0,32,.24);
+  --accent:#800020; --accent-ink:#FFF5E1; --accent-soft:rgba(128,0,32,.08); --accent-soft-ink:#800020;
+  --accent-deep:#5E0017; --accent-hover:rgba(128,0,32,.06);
+  --on-accent-soft:rgba(255,245,225,.74); --on-accent-faint:rgba(255,245,225,.46); --on-accent-line:rgba(255,245,225,.16);
+  --heavenly:#95baeb; --heavenly-bg:rgba(149,186,235,.25); --heavenly-ink:#1F3A61;
+  --success:#4A7350; --success-bg:#E3EDDC;
+  --warning:#A9722E; --warning-bg:#F6E7CC;
+  --danger:#9A2D2D; --danger-bg:#F7DFDB;
+  --gold:#95baeb;
+  --series-1:#95baeb; --series-2:#800020; --series-3:#4A7350; --series-4:#C08A2E; --series-5:#B8617A; --series-6:#5E7FA8;
+  --status-critical:#B3202E;
+  --shadow:0 1px 2px rgba(59,42,36,.05);
+  --radius-s:6px; --radius-m:8px; --radius-l:8px;
   --font-display:"UTM Avo", "Jost", "Be Vietnam Pro", -apple-system, sans-serif;
   --font-body:"UTM Avo", "Jost", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  /* Điểm nhấn script: Amoresa (font trả phí, chưa có file) → dự phòng Great Vibes cho chữ KHÔNG dấu,
+     Dancing Script cho chữ CÓ dấu tiếng Việt (Great Vibes thiếu bộ dấu tiếng Việt). */
+  --font-script:"Amoresa", "Great Vibes", "Dancing Script", cursive;
+  --font-script-vn:"Amoresa", "Dancing Script", cursive;
 }
+@font-face{font-family:"Amoresa";font-weight:400;font-style:normal;font-display:swap;src:local("Amoresa"),url("fonts/Amoresa.woff2") format("woff2"),url("fonts/Amoresa.otf") format("opentype");}
 /* UTM Avo: font thương mại Việt, không có trên Google Fonts. Có file thì đặt vào thư mục fonts/
    (fonts/UTM-Avo.ttf, fonts/UTM-AvoBold.ttf) hoặc cài vào máy; chưa có thì tự rơi về Jost (cùng kiểu chữ hình học). */
 @font-face{font-family:"UTM Avo";font-weight:400;font-style:normal;font-display:swap;src:local("UTM Avo"),local("UTM-Avo"),local("UTMAvo"),url("fonts/UTM-Avo.ttf") format("truetype");}
@@ -24,24 +32,24 @@
 @font-face{font-family:"UTM Avo";font-weight:600;font-style:normal;font-display:swap;src:local("UTM AvoBold"),local("UTM-AvoBold"),local("UTM Avo Bold"),url("fonts/UTM-AvoBold.ttf") format("truetype");}
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#211512; --bg-elevated:#2B1C18; --bg-sidebar:#4A1119; --bg-sunken:#32211C;
-    --ink:#F3E6DA; --ink-soft:#C3AC9A; --ink-faint:#8A7363;
-    --border:#43302A; --border-strong:#59413A;
-    --accent:#E2897E; --accent-ink:#2A120F; --accent-soft:#3D2420; --accent-soft-ink:#F0B2A8;
+    --bg:#241316; --bg-elevated:#2E1A1D; --bg-sidebar:#4A0013; --bg-sunken:#382024;
+    --ink:#FFF5E1; --ink-soft:#C9B4A7; --ink-faint:#93796D;
+    --border:rgba(255,245,225,.14); --border-strong:rgba(255,245,225,.26);
+    --accent:#E79AA2; --accent-ink:#2A0A11; --accent-soft:rgba(231,154,162,.14); --accent-soft-ink:#F2BCC1;
     --success:#8FBE92; --success-bg:#243523; --warning:#E3B068; --warning-bg:#3B2C16;
-    --danger:#E2897E; --danger-bg:#3D2420; --gold:#D9B576;
+    --danger:#E2897E; --danger-bg:#3D2420; --gold:#95baeb;
     --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70; --series-4:#c98500; --series-5:#d55181; --series-6:#008300;
     --status-critical:#e66767;
     --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 28px -18px rgba(0,0,0,.6);
   }
 }
 :root[data-theme="dark"]{
-  --bg:#211512; --bg-elevated:#2B1C18; --bg-sidebar:#4A1119; --bg-sunken:#32211C;
-  --ink:#F3E6DA; --ink-soft:#C3AC9A; --ink-faint:#8A7363;
-  --border:#43302A; --border-strong:#59413A;
-  --accent:#E2897E; --accent-ink:#2A120F; --accent-soft:#3D2420; --accent-soft-ink:#F0B2A8;
+  --bg:#241316; --bg-elevated:#2E1A1D; --bg-sidebar:#4A0013; --bg-sunken:#382024;
+  --ink:#FFF5E1; --ink-soft:#C9B4A7; --ink-faint:#93796D;
+  --border:rgba(255,245,225,.14); --border-strong:rgba(255,245,225,.26);
+  --accent:#E79AA2; --accent-ink:#2A0A11; --accent-soft:rgba(231,154,162,.14); --accent-soft-ink:#F2BCC1;
   --success:#8FBE92; --success-bg:#243523; --warning:#E3B068; --warning-bg:#3B2C16;
-  --danger:#E2897E; --danger-bg:#3D2420; --gold:#D9B576;
+  --danger:#E2897E; --danger-bg:#3D2420; --gold:#95baeb;
   --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70; --series-4:#c98500; --series-5:#d55181; --series-6:#008300;
   --status-critical:#e66767;
   --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 28px -18px rgba(0,0,0,.6);
@@ -612,3 +620,94 @@ table.tbl{width:100%;border-collapse:collapse;}
 .stat-card.hero .k,.stat-card.hero .d{color:var(--on-accent-soft);}
 .stat-card.hero .v,.stat-card.hero .v.accent{color:var(--accent-ink);}
 .tbl tfoot td{background:var(--accent-soft);color:var(--accent);}
+
+
+/* =====================================================================
+   BỘ NHẬN DIỆN CƯỚI — chốt 15/12/2026
+   Thang cỡ chữ: tiêu đề tab 28 · tiêu đề thẻ 18 · nội dung 15 · nhãn 12–13 · số đếm ngược 32
+   ===================================================================== */
+body{font-size:15px;}
+button,input,select,textarea,::placeholder{font-family:var(--font-body);}
+.num,.amt,.tbl td.n,.tbl th.n,.stat-card .v,.money-input,.cd-ev-days,.bud-amt,.bud-pct,.bullet-figures,input[inputmode="numeric"]{font-variant-numeric:tabular-nums;}
+
+/* Điểm nhấn script: tên app, tên cô dâu chú rể, tên lễ trên thẻ đếm ngược, tiêu đề lớn của tab */
+.brand .mark span{font-family:var(--font-script);font-size:1.75rem;font-weight:400;letter-spacing:.01em;line-height:1.1;}
+.mobile-bar .brand-mini{font-family:var(--font-script);font-size:1.6rem;font-weight:400;}
+.brand .sub{font-family:var(--font-script-vn);font-size:1rem;line-height:1.2;color:var(--on-accent-soft);}
+.panel-head h1{font-family:var(--font-script-vn);font-size:28px;font-weight:400;line-height:1.15;color:var(--accent);}
+.cd-ev-top .sc,.eo-name{font-family:var(--font-script-vn);font-weight:400;}
+.cd-ev-top .sc{font-size:1.15rem;}
+.eo-name{font-size:1.3rem;}
+.card-head h3{font-size:18px;color:var(--accent);}
+.modal-head h2{font-size:18px;}
+.stat-card .k,.field label,.g-detail label,.section-title,.fbar-lbl,.o-nhap label,.t-money-box label,.tbl th{font-size:12px;}
+.small,.stat-card .d,.list-row .meta,.muted.small{font-size:13px;}
+.cd-ev-days{font-size:32px;line-height:1.05;}
+
+/* Thẻ: bo 8px, viền burgundy 12%, bóng rất nhẹ, padding ≥16px */
+.card,.stat-card,.event-block,.table-wrap,.g-sect,.fbar,.ov-quickadd{border-color:var(--border);box-shadow:var(--shadow);}
+.card-body.pad,.stat-card{padding:16px 18px;}
+.clickable:hover,.tbl tr.clickable:hover td,.list-row.clickable:hover,.note-row.src:hover,.g-main:hover,.bud-ev > summary:hover{background:var(--accent-hover);}
+
+/* Đầu thẻ / nhãn phân vùng: Cream đậm, chữ burgundy — KHÔNG phủ đỏ đặc nữa (chỉ thẻ lễ gần nhất mới đỏ đặc) */
+.card-head{background:var(--bg-sunken);}
+.g-head{background:var(--bg-sunken);}
+.event-block.main .event-head{background:var(--bg-sunken);color:var(--ink);}
+.event-block.main .event-head h2{color:var(--accent);}
+.event-block.main .event-head .date,.event-block.main .event-head .mini-prog,.event-block.main .event-head .head-money,.event-block.main .event-head .btn.icon-btn{color:var(--ink-soft);}
+.event-block.main .event-head input.inline{color:var(--ink-soft);}
+.event-block.main .event-head .bar-track{background:rgba(128,0,32,.1);}
+.event-block.main .event-head .bar-fill{background:var(--accent);}
+.event-block.main .event-head .pill.accent{background:var(--accent);color:var(--accent-ink);}
+.event-block.main{border-left-color:var(--accent);}
+.event-block.sub{border-left-color:var(--heavenly);}
+
+/* Nhãn nhỏ: nền Heavenly 25% (Heavenly chỉ làm nền, không làm chữ nhỏ trên Cream) */
+.note-grp,.tl-grp,.task-row.head{background:var(--heavenly-bg);color:var(--heavenly-ink);}
+.note-row .body b{color:var(--accent);}
+
+/* Trạng thái "đang làm" = Heavenly */
+.pstate.doing.on{background:var(--heavenly);color:var(--heavenly-ink);}
+.statedot.doing{background:var(--heavenly);}
+.task-row.doing{background:rgba(149,186,235,.14);}
+.tl-bar.doing{background:var(--heavenly);border-color:var(--heavenly);}
+.tl-bar.todo{border-color:var(--heavenly);}
+.tl-bar.todo i{background:var(--heavenly);}
+.tl-row .tl-chip{background:var(--heavenly);}
+.bar-fill.gold,.bullet-fill.gold{background:var(--heavenly);}
+.pill.gold{background:var(--heavenly);color:var(--heavenly-ink);}
+.lich-trinh .viec::before{border-color:var(--heavenly);}
+
+/* DUY NHẤT thẻ lễ sắp tới gần nhất phủ Burgundy đặc, chữ Cream */
+.stat-card.hero,.event-ov-row.hero,.cd-ev.next,.event-block.next .event-head{background:var(--accent);border-color:var(--accent-deep);color:var(--accent-ink);}
+.stat-card.hero .k,.stat-card.hero .d,.cd-ev.next .cd-ev-top{color:var(--on-accent-soft);}
+.stat-card.hero .v,.stat-card.hero .v.accent,.cd-ev.next .cd-ev-days{color:var(--accent-ink);}
+.event-ov-row.hero .eo-name,.event-ov-row.hero .eo-sub,.event-ov-row.hero .eo-money-labels,.event-ov-row.hero .eo-money-labels b{color:var(--accent-ink);}
+.event-ov-row.hero .eo-sub,.event-ov-row.hero .eo-money-labels{color:var(--on-accent-soft);}
+.event-ov-row.hero .bar-track,.event-ov-row.hero .bullet-track{background:var(--on-accent-line);}
+.event-ov-row.hero .bar-fill,.event-ov-row.hero .bullet-fill{background:var(--accent-ink);}
+.event-ov-row.hero .pill{background:var(--accent-ink);color:var(--accent);}
+.cd-ev{background:var(--bg-elevated);border-color:var(--border);}
+.cd-ev.main{background:var(--bg-elevated);border-color:var(--border);color:var(--ink);}
+.cd-ev.main .cd-ev-top{color:var(--ink-soft);}
+.cd-ev.main .cd-ev-days{color:var(--accent);}
+.cd-ev.next .cd-ev-top .sc{color:var(--accent-ink);}
+.event-block.next .event-head h2,.event-block.next .event-head .date,.event-block.next .event-head .mini-prog,.event-block.next .event-head .head-money,.event-block.next .event-head .btn.icon-btn,.event-block.next .event-head input.inline{color:var(--accent-ink);}
+.event-block.next .event-head input.inline:hover,.event-block.next .event-head input.inline:focus{background:var(--accent-ink);color:var(--ink);border-color:var(--accent-ink);}
+.event-block.next .event-head .bar-track{background:var(--on-accent-line);}
+.event-block.next .event-head .bar-fill{background:var(--accent-ink);}
+.event-block.next .event-head .pill{background:var(--accent-ink);color:var(--accent);}
+
+/* Nhẫn cưới lồng nhau — xoay rất chậm, tắt khi máy đặt giảm chuyển động */
+.ring-mark{width:30px;height:22px;flex:none;}
+.mobile-bar .ring-mark{width:27px;height:20px;}
+.ring-mark .rings{transform-origin:50% 54%;animation:ringTurn 18s linear infinite;}
+.ring-mark .spark{opacity:0;animation:ringSpark 4.5s ease-in-out infinite;}
+@keyframes ringTurn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes ringSpark{0%,72%,100%{opacity:0}82%{opacity:.95}92%{opacity:0}}
+@media (prefers-reduced-motion: reduce){ .ring-mark .rings,.ring-mark .spark{animation:none!important;opacity:1;} *{animation:none!important;} }
+
+/* Chỉnh sau khi xem thật: dòng tên lễ trên thẻ đếm ngược burgundy phải rõ, chữ script mảnh nên cần sáng + to hơn */
+.cd-ev.next .cd-ev-top{color:rgba(255,245,225,.92);}
+.cd-ev-top .sc{font-size:1.3rem;}
+.cd-ev.next{padding:7px 16px;}

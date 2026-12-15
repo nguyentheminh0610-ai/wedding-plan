@@ -4,8 +4,8 @@
   "description": "Kế hoạch cưới: việc, chi phí, khách mời, phong bì — không sót, không vội.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FBF6EE",
-  "theme_color": "#7A1F2E",
+  "background_color": "#FFF5E1",
+  "theme_color": "#800020",
   "lang": "vi",
   "icons": [
     {
