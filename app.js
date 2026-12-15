@@ -912,22 +912,24 @@ function exportSummary() {
 // ---------- Ghi chú ở Tổng quan (chốt 15/12/2026) ----------
 // 2 loại: (1) ghi chú THÊM tự gõ ở đây (state.notes), (2) ghi chú LẤY từ việc trong các sự kiện (task.note) + ghi chú của sự kiện (event.note).
 function notesCardHTML() {
+  // Chốt 15/12/2026: 2 khu cạnh nhau, gọn — trái: ghi chú lấy từ việc trong sự kiện; phải: ghi chú anh thêm riêng.
   const notes = [...(state.notes || [])].sort((x, y) => (y.createdAt || '').localeCompare(x.createdAt || ''));
-  const own = notes.map(n => `<div class="note-row" data-note="${n.id}"><div class="t"><input class="note-text" value="${esc(n.text)}" data-note-text><div class="meta">${n.createdAt ? fmtD(n.createdAt.slice(0, 10), true) : ''}</div></div><button class="btn icon-btn" data-note-del title="Xoá ghi chú">✕</button></div>`).join('');
+  const own = notes.map(n => `<div class="note-row" data-note="${n.id}"><input class="note-text" value="${esc(n.text)}" data-note-text><span class="meta">${n.createdAt ? fmtDs(n.createdAt.slice(0, 10)) : ''}</span><button class="btn icon-btn" data-note-del title="Xoá">✕</button></div>`).join('');
   const groups = [...sortedEvents().map(e => ({ ev: e, tasks: state.tasks.filter(t => t.eventId === e.id && (t.note || '').trim()) })), { ev: null, tasks: state.tasks.filter(t => !t.eventId && (t.note || '').trim()) }];
-  let fromTasks = '';
+  let fromTasks = '', nTask = 0;
   groups.forEach(({ ev, tasks }) => {
     const evNote = ev && (ev.note || '').trim();
     if (!tasks.length && !evNote) return;
     fromTasks += `<div class="note-grp">${esc(ev ? ev.name : 'Việc chung')}</div>`;
-    if (evNote) fromTasks += `<div class="note-row src" data-go-plan><span class="src-tag">Sự kiện</span><div class="t"><div class="body">${esc(evNote)}</div></div></div>`;
-    tasks.forEach(t => { fromTasks += `<div class="note-row src" data-go-plan><span class="src-tag">Việc</span><div class="t"><div class="body"><b>${esc(t.title)}</b> — ${esc(t.note.trim())}</div><div class="meta" style="padding-left:0">${t.assigneeId ? esc(catLabel(t.assigneeId)) + ' · ' : ''}hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%</div></div></div>`; });
+    if (evNote) fromTasks += `<div class="note-row src" data-go-plan><span class="body"><b>Sự kiện</b> — ${esc(evNote)}</span></div>`;
+    tasks.forEach(t => { nTask++; fromTasks += `<div class="note-row src" data-go-plan title="${esc(t.title)} · hạn ${fmtD(taskDeadline(t))} · ${t.progress || 0}%"><span class="body"><b>${esc(t.title)}</b> — ${esc(t.note.trim())}</span><span class="meta">${fmtDs(taskDeadline(t))}</span></div>`; });
   });
-  return `<div class="card" id="notesCard"><div class="card-head"><h3>Ghi chú</h3><span class="small faint">ghi chú thêm ở đây + ghi chú đã viết trên từng việc / sự kiện</span></div>
-    <form class="ov-quickadd" id="noteAdd"><span class="plus">+</span><input name="ntext" autocomplete="off" placeholder="Thêm ghi chú… (Enter)"></form>
-    <div class="note-grp">Ghi chú thêm</div>
-    <div class="card-body">${own || '<div class="empty">Chưa có ghi chú thêm. Gõ vào ô trên rồi Enter.</div>'}</div>
-    <div class="card-body" style="border-top:1px solid var(--border)">${fromTasks || '<div class="empty">Chưa có ghi chú nào trên việc / sự kiện. Ghi chú viết ở dòng việc trong Kế hoạch sẽ tự hiện ở đây.</div>'}</div>
+  return `<div class="cols-eq notes-2">
+    <div class="card"><div class="card-head"><h3>Ghi chú từ việc trong sự kiện</h3><span class="small faint">${nTask} việc có ghi chú · bấm để mở Kế hoạch</span></div>
+      <div class="card-body">${fromTasks || '<div class="empty">Chưa có. Ghi chú viết ở dòng việc trong Kế hoạch sẽ tự hiện ở đây.</div>'}</div></div>
+    <div class="card"><div class="card-head"><h3>Ghi chú riêng</h3><span class="small faint">${notes.length} ghi chú</span></div>
+      <form class="ov-quickadd" id="noteAdd"><span class="plus">+</span><input name="ntext" autocomplete="off" placeholder="Thêm ghi chú… (Enter)"></form>
+      <div class="card-body">${own || '<div class="empty">Chưa có ghi chú riêng.</div>'}</div></div>
   </div>`;
 }
 function bindNotesCard(root) {

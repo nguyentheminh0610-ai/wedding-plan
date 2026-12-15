@@ -565,20 +565,21 @@ table.tbl{width:100%;border-collapse:collapse;}
 }
 
 
-/* ===== Ghi chú ở Tổng quan (chốt 15/12/2026): 2 nguồn — ghi chú thêm (tự gõ) + ghi chú lấy từ việc/sự kiện ===== */
-.note-row{display:flex;align-items:flex-start;gap:10px;padding:9px 18px;border-bottom:1px solid var(--border);}
+/* ===== Ghi chú ở Tổng quan (chốt 15/12/2026): 2 khu cạnh nhau, gọn — trái: từ việc trong sự kiện; phải: ghi chú riêng ===== */
+.notes-2 .card{margin-bottom:0;}
+.notes-2 .card-body{max-height:320px;overflow-y:auto;}
+.note-row{display:flex;align-items:center;gap:8px;padding:5px 14px;border-bottom:1px solid var(--border);font-size:.88rem;line-height:1.35;}
 .note-row:last-child{border-bottom:none;}
-.note-row .t{flex:1;min-width:0;}
-.note-row .note-text{width:100%;border:1px solid transparent;border-radius:6px;padding:3px 6px;background:none;font-size:.95rem;color:var(--ink);outline:none;}
+.note-row .note-text{flex:1;min-width:0;border:1px solid transparent;border-radius:6px;padding:3px 6px;background:none;font-size:.88rem;color:var(--ink);outline:none;}
 .note-row .note-text:hover,.note-row .note-text:focus{border-color:var(--border-strong);background:var(--bg);}
-.note-row .meta{font-size:.74rem;color:var(--ink-faint);margin-top:2px;padding-left:6px;}
+.note-row .meta{font-size:.7rem;color:var(--ink-faint);white-space:nowrap;font-variant-numeric:tabular-nums;}
 .note-row.src{cursor:pointer;}
 .note-row.src:hover{background:var(--bg-sunken);}
-.note-row .src-tag{font-size:.72rem;font-weight:700;color:var(--accent);white-space:nowrap;padding-top:4px;}
-.note-row .body{font-size:.95rem;}
-.note-row .body b{font-weight:700;}
-.note-grp{padding:9px 18px 3px;font-size:.74rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-bottom:1px solid var(--border);}
-.card .ov-quickadd{margin:12px 18px;}
+.note-row .body{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.note-row .body b{font-weight:700;color:var(--accent);}
+.note-row .btn.icon-btn{padding:3px;}
+.note-grp{padding:5px 14px 3px;font-size:.68rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);border-bottom:1px solid var(--border);}
+.notes-2 .ov-quickadd{margin:10px 14px;padding:6px 10px;}
 
 /* ===== Kiểm phong bì (chốt 15/12/2026) ===== */
 .env-form{display:grid;grid-template-columns:1.4fr 1fr .8fr 1fr 1.2fr auto;gap:8px;align-items:end;padding:14px 18px;}
