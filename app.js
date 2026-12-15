@@ -402,7 +402,7 @@ function renderOverview(mode) {
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Tổng quan</h1><p>Tiến độ việc, ngân sách và khách mời — gộp từ mọi sự kiện.</p></div><div class="actions">${seg}</div></div>
     <form class="ov-quickadd" id="ovAdd"><span class="plus">+</span><input name="ovtitle" autocomplete="off" placeholder="Thêm việc nhanh vào Việc chung… (Enter). Gắn người: @Minh · Vào Kế hoạch để gắn sự kiện"></form>
     <div class="stat-grid">
-      <div class="stat-card"><div class="k">Tiến độ chung</div><div class="v">${overall}%</div><div class="d">${tasks.length} việc</div></div>
+      <div class="stat-card hero"><div class="k">Tiến độ chung</div><div class="v">${overall}%</div><div class="d">${tasks.length} việc</div></div>
       <div class="stat-card"><div class="k"><span class="statedot todo"></span>Chưa làm</div><div class="v">${st3.todo}</div><div class="d">chưa bắt đầu</div></div>
       <div class="stat-card"><div class="k"><span class="statedot doing"></span>Đang làm</div><div class="v ${st3.doing ? 'warn' : ''}">${st3.doing}</div><div class="d">đang thực hiện</div></div>
       <div class="stat-card"><div class="k"><span class="statedot done"></span>Đã xong</div><div class="v ok">${st3.done}</div><div class="d">trên ${tasks.length} việc</div></div>
@@ -965,7 +965,7 @@ function renderEnvelopes() {
   view().innerHTML = `<section class="panel"><div class="panel-head"><div><h1>Kiểm phong bì</h1><p>Sau cưới ghi từng người: tên, hình thức gửi, giá trị, của vợ hay chồng. Bấm "Lưu lên Google Sheet" để giữ bản ngoài máy.</p></div>
       <div class="actions"><button class="btn sm" id="envSheet">Lưu lên Google Sheet</button><button class="btn sm ghost" id="envCsv">Tải file CSV</button></div></div>
     <div class="stat-grid env-sum">
-      <div class="stat-card"><div class="k">Tổng mừng cưới</div><div class="v big accent num">${fmtMoney(total)}</div><div class="d">${all.length} lượt</div></div>
+      <div class="stat-card hero"><div class="k">Tổng mừng cưới</div><div class="v big accent num">${fmtMoney(total)}</div><div class="d">${all.length} lượt</div></div>
       ${byM.filter(m => m.k !== 'khac' || m.n).map(m => `<div class="stat-card"><div class="k">${esc(m.l)}</div><div class="v num">${fmtMoney(m.v)}</div><div class="d">${m.n} lượt</div></div>`).join('')}
       ${byS.map(s => `<div class="stat-card"><div class="k">Khách của ${esc(s.l).toLowerCase()}</div><div class="v num">${fmtMoney(s.v)}</div><div class="d">${s.n} lượt · ${total ? Math.round(s.v / total * 100) : 0}%</div></div>`).join('')}
     </div>
