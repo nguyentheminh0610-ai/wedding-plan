@@ -8,7 +8,7 @@
 <title>Thiệp cưới Minh &amp; Cô Dâu</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;600;700&family=Great+Vibes&family=Jost:wght@300;400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@500;600;700&family=Jost:wght@300;400;500;600;700&display=swap">
 <style>
 :root{
   /* BỘ NHẬN DIỆN CƯỚI — chốt 15/12/2026, dùng chung với app Wedding Plan
@@ -17,9 +17,9 @@
   --kem-sau:#F6EBD3;      /* giấy lớp dưới / phân vùng */
   --kem-sang:#FFFBF2;     /* thẻ giấy nổi */
   --do-do:#800020;        /* burgundy */
-  --do-do-nhat:#9A2436;
+  --do-do-nhat:#800020;   /* mọi sắc đỏ đều đúng #800020; hover đổi độ sáng chứ không đổi màu */
   --xanh-reu:#800020;      /* nhãn chữ nhỏ: burgundy (Heavenly không dùng làm chữ nhỏ trên Cream) */
-  --xanh-reu-nhat:#9A2436;
+  --xanh-reu-nhat:#800020;
   --heavenly:#95baeb;     /* chỉ nền / hoạ tiết trang trí */
   --heavenly-dam:#7FA8DC;
   --heavenly-nen:rgba(149,186,235,.25);
@@ -34,8 +34,8 @@
   --do-bong:0 1px 0 rgba(255,255,255,.6), 0 1px 2px rgba(59,42,36,.05);
   --font-display:"UTM Avo", "Jost", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body:"UTM Avo", "Jost", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  /* Amoresa (trả phí, chưa có file) → Great Vibes cho chữ KHÔNG dấu, Dancing Script cho chữ CÓ dấu tiếng Việt */
-  --font-script:"Amoresa", "Great Vibes", "Dancing Script", cursive;
+  /* Mọi tiêu đề dùng chung 1 khai báo Amoresa; chưa có file thì rơi về Dancing Script (đủ dấu tiếng Việt) */
+  --font-script:"Amoresa", "Dancing Script", cursive;
   --font-script-vn:"Amoresa", "Dancing Script", cursive;
 }
 @font-face{font-family:"Amoresa";font-weight:400;font-style:normal;font-display:swap;src:local("Amoresa"),url("fonts/Amoresa.woff2") format("woff2"),url("fonts/Amoresa.otf") format("opentype");}
@@ -138,7 +138,7 @@ section{margin-top:40px}
   color:var(--kem-sang);background:var(--do-do);border:0;border-radius:2px;
   padding:11px 20px;box-shadow:0 6px 16px -10px rgba(128,0,32,.9);
 }
-.nut:hover{background:var(--do-do-nhat)}
+.nut:hover{filter:brightness(1.18)}
 .nut-vien{background:transparent;color:var(--do-do);border:1px solid var(--do-do);box-shadow:none}
 .nut-vien:hover{background:rgba(128,0,32,.06)}
 
@@ -155,8 +155,8 @@ section{margin-top:40px}
   text-transform:uppercase;color:var(--muc-nhat);margin:8px 0}
 .trien{
   position:absolute;right:-14px;bottom:-16px;width:74px;height:74px;border-radius:50%;
-  background:radial-gradient(circle at 34% 30%, #9A2436 0%, #800020 48%, #5E0017 100%);
-  box-shadow:0 8px 18px -8px rgba(94,0,23,.8), inset 0 2px 5px rgba(255,255,255,.22);
+  background:radial-gradient(circle at 34% 30%, rgba(255,255,255,.22) 0%, rgba(255,255,255,0) 46%, rgba(0,0,0,.26) 100%), #800020;
+  box-shadow:0 8px 18px -8px rgba(128,0,32,.8), inset 0 2px 5px rgba(255,255,255,.22);
   display:grid;place-items:center;transform:rotate(-8deg);
   clip-path:polygon(50% 0,68% 6%,84% 4%,94% 20%,100% 38%,95% 57%,99% 74%,83% 86%,66% 95%,50% 100%,33% 95%,17% 88%,4% 76%,0 57%,3% 38%,8% 20%,19% 6%,34% 5%);
 }
@@ -409,10 +409,7 @@ footer .script{font-size:1.9rem;color:var(--do-do)}
         </div>
         <div class="o-nhap" id="nhomLe">
           <span class="nhan" style="letter-spacing:.17em">Dự lễ nào</span>
-          <div class="chon-nhom">
-            <label class="chip"><input type="checkbox" name="le" value="an_hoi"><span>Lễ ăn hỏi</span></label>
-            <label class="chip"><input type="checkbox" name="le" value="cuoi" checked><span>Lễ cưới</span></label>
-          </div>
+          <div class="chon-nhom" id="chonLe"></div>
         </div>
         <div class="o-nhap" id="oSoKhach">
           <label for="rsvpSoKhach">Số khách tham dự (kể cả người đi cùng)</label>
@@ -497,26 +494,37 @@ const CONFIG = {
   // Nơi nhận RSVP. Để "" là chế độ xem thử (chỉ lưu trong máy khách, không gửi đi đâu).
   // Điền URL Google Apps Script (xem README.md) để lưu thật vào Google Sheet.
   rsvpEndpoint: "",
-  hanChotRsvp: "2027-03-25",
+  hanChotRsvp: "2027-03-20",
   nhac: "nhac-nen.mp3",              // đặt file nhạc cùng thư mục, hoặc để ""
   leChinh: "cuoi",                    // lễ dùng cho phần mở đầu / lời mời
   le: [
     {
-      key: "an_hoi",
-      ten: "Lễ ăn hỏi",
+      key: "nha_tho",
+      ten: "Lễ cưới nhà thờ",
       thuTu: "Lễ thứ nhất",
-      ngay: "2027-03-20",            // dương lịch, YYYY-MM-DD
+      ngay: "2027-04-02",            // dương lịch, YYYY-MM-DD (âm lịch tự tính)
       gio: "09:00",
       gioChu: "9 giờ 00 sáng",
-      noi: "Nhà gái (chờ điền tên)",
+      noi: "Nhà thờ (chờ điền tên)",
       diaChi: "Số nhà — đường — phường — quận — tỉnh/thành",
       maps: ""                        // dán link Google Maps; để "" thì tự tạo link tìm theo địa chỉ
     },
     {
+      key: "an_hoi",
+      ten: "Lễ ăn hỏi",
+      thuTu: "Lễ thứ hai",
+      ngay: "2027-04-03",
+      gio: "09:00",
+      gioChu: "9 giờ 00 sáng",
+      noi: "Nhà gái (chờ điền tên)",
+      diaChi: "Số nhà — đường — phường — quận — tỉnh/thành",
+      maps: ""
+    },
+    {
       key: "cuoi",
       ten: "Lễ cưới",
-      thuTu: "Lễ thứ hai",
-      ngay: "2027-04-11",
+      thuTu: "Lễ thứ ba",
+      ngay: "2027-04-04",
       gio: "11:00",
       gioChu: "11 giờ 00",
       noi: "Trung tâm tiệc cưới (chờ điền)",
@@ -658,6 +666,9 @@ dat("tieuDeLichTrinh", leChinh.thu + " " + leChinh.duong + " (" + leChinh.am + "
 const linkChiDuong = (l) => l.maps ||
   ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(l.noi + " " + l.diaChi));
 $("linkMaps").href = linkChiDuong(leChinh);
+
+/* ---- ô "Dự lễ nào" ở RSVP: sinh theo CONFIG.le để không bao giờ lệch với 2 khối lễ ---- */
+$("chonLe").innerHTML = LE.map(l => `<label class="chip"><input type="checkbox" name="le" value="${l.key}"${l.key === CONFIG.leChinh ? " checked" : ""}><span>${l.ten}</span></label>`).join("");
 
 /* ---- khối 2 lễ ---- */
 $("khoiLe").innerHTML = LE.map((l, i) => `

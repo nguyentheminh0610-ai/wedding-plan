@@ -1,26 +1,28 @@
 :root{
+  color-scheme:light;
   /* BỘ NHẬN DIỆN CƯỚI — chốt 15/12/2026 (dùng chung với trang thiệp cưới online)
      Burgundy #800020 ~30% · Cream #FFF5E1 ~60% · Heavenly #95baeb ~10% (chỉ nền/trang trí) · chữ nâu đậm #3B2A24 */
   --bg:#FFF5E1; --bg-elevated:#FFFFFF; --bg-sidebar:#800020; --bg-sunken:#F6EBD3;
   --ink:#3B2A24; --ink-soft:#6F5A50; --ink-faint:#A08D83;
   --border:rgba(128,0,32,.12); --border-strong:rgba(128,0,32,.24);
   --accent:#800020; --accent-ink:#FFF5E1; --accent-soft:rgba(128,0,32,.08); --accent-soft-ink:#800020;
-  --accent-deep:#5E0017; --accent-hover:rgba(128,0,32,.06);
+  --accent-deep:#800020; --accent-hover:rgba(128,0,32,.06);
   --on-accent-soft:rgba(255,245,225,.74); --on-accent-faint:rgba(255,245,225,.46); --on-accent-line:rgba(255,245,225,.16);
   --heavenly:#95baeb; --heavenly-bg:rgba(149,186,235,.25); --heavenly-ink:#1F3A61;
   --success:#4A7350; --success-bg:#E3EDDC;
   --warning:#A9722E; --warning-bg:#F6E7CC;
-  --danger:#9A2D2D; --danger-bg:#F7DFDB;
+  --danger:#800020; --danger-bg:rgba(128,0,32,.10);  /* đỏ cảnh báo = đúng burgundy, không dùng sắc đỏ khác */
   --gold:#95baeb;
   --series-1:#95baeb; --series-2:#800020; --series-3:#4A7350; --series-4:#C08A2E; --series-5:#B8617A; --series-6:#5E7FA8;
-  --status-critical:#B3202E;
+  --status-critical:#800020;
   --shadow:0 1px 2px rgba(59,42,36,.05);
   --radius-s:6px; --radius-m:8px; --radius-l:8px;
   --font-display:"UTM Avo", "Jost", "Be Vietnam Pro", -apple-system, sans-serif;
   --font-body:"UTM Avo", "Jost", "Be Vietnam Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  /* Điểm nhấn script: Amoresa (font trả phí, chưa có file) → dự phòng Great Vibes cho chữ KHÔNG dấu,
-     Dancing Script cho chữ CÓ dấu tiếng Việt (Great Vibes thiếu bộ dấu tiếng Việt). */
-  --font-script:"Amoresa", "Great Vibes", "Dancing Script", cursive;
+  /* Điểm nhấn script: MỌI tiêu đề dùng CHUNG 1 khai báo Amoresa (anh chốt 15/12).
+     Amoresa là font trả phí, chưa có file → tạm rơi về Dancing Script (có đủ dấu tiếng Việt).
+     Không dùng Great Vibes nữa vì nó thiếu dấu tiếng Việt, ghép vào sẽ lệch chữ giữa từ. */
+  --font-script:"Amoresa", "Dancing Script", cursive;
   --font-script-vn:"Amoresa", "Dancing Script", cursive;
 }
 @font-face{font-family:"Amoresa";font-weight:400;font-style:normal;font-display:swap;src:local("Amoresa"),url("fonts/Amoresa.woff2") format("woff2"),url("fonts/Amoresa.otf") format("opentype");}
@@ -30,30 +32,8 @@
 @font-face{font-family:"UTM Avo";font-weight:700;font-style:normal;font-display:swap;src:local("UTM AvoBold"),local("UTM-AvoBold"),local("UTM Avo Bold"),local("UTMAvoBold"),url("fonts/UTM-AvoBold.ttf") format("truetype");}
 @font-face{font-family:"UTM Avo";font-weight:500;font-style:normal;font-display:swap;src:local("UTM AvoBold"),local("UTM-AvoBold"),local("UTM Avo Bold"),url("fonts/UTM-AvoBold.ttf") format("truetype");}
 @font-face{font-family:"UTM Avo";font-weight:600;font-style:normal;font-display:swap;src:local("UTM AvoBold"),local("UTM-AvoBold"),local("UTM Avo Bold"),url("fonts/UTM-AvoBold.ttf") format("truetype");}
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){
-    --bg:#241316; --bg-elevated:#2E1A1D; --bg-sidebar:#4A0013; --bg-sunken:#382024;
-    --ink:#FFF5E1; --ink-soft:#C9B4A7; --ink-faint:#93796D;
-    --border:rgba(255,245,225,.14); --border-strong:rgba(255,245,225,.26);
-    --accent:#E79AA2; --accent-ink:#2A0A11; --accent-soft:rgba(231,154,162,.14); --accent-soft-ink:#F2BCC1;
-    --success:#8FBE92; --success-bg:#243523; --warning:#E3B068; --warning-bg:#3B2C16;
-    --danger:#E2897E; --danger-bg:#3D2420; --gold:#95baeb;
-    --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70; --series-4:#c98500; --series-5:#d55181; --series-6:#008300;
-    --status-critical:#e66767;
-    --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 28px -18px rgba(0,0,0,.6);
-  }
-}
-:root[data-theme="dark"]{
-  --bg:#241316; --bg-elevated:#2E1A1D; --bg-sidebar:#4A0013; --bg-sunken:#382024;
-  --ink:#FFF5E1; --ink-soft:#C9B4A7; --ink-faint:#93796D;
-  --border:rgba(255,245,225,.14); --border-strong:rgba(255,245,225,.26);
-  --accent:#E79AA2; --accent-ink:#2A0A11; --accent-soft:rgba(231,154,162,.14); --accent-soft-ink:#F2BCC1;
-  --success:#8FBE92; --success-bg:#243523; --warning:#E3B068; --warning-bg:#3B2C16;
-  --danger:#E2897E; --danger-bg:#3D2420; --gold:#95baeb;
-  --series-1:#3987e5; --series-2:#d95926; --series-3:#199e70; --series-4:#c98500; --series-5:#d55181; --series-6:#008300;
-  --status-critical:#e66767;
-  --shadow:0 1px 2px rgba(0,0,0,.3), 0 12px 28px -18px rgba(0,0,0,.6);
-}
+/* Không có chế độ tối: bộ nhận diện cưới chỉ 1 bảng màu Cream #FFF5E1 + Burgundy #800020,
+   mọi máy (kể cả đang bật dark mode) đều thấy đúng màu này. */
 
 *{box-sizing:border-box;}
 html,body{height:100%;}
@@ -711,3 +691,10 @@ button,input,select,textarea,::placeholder{font-family:var(--font-body);}
 .cd-ev.next .cd-ev-top{color:rgba(255,245,225,.92);}
 .cd-ev-top .sc{font-size:1.3rem;}
 .cd-ev.next{padding:7px 16px;}
+
+/* Chữ script mảnh nên trên nền burgundy phải đậm + sáng hẳn mới đọc rõ */
+.cd-ev-top .sc{font-weight:600;}
+.cd-ev.next .cd-ev-top{color:rgba(255,245,225,.95);font-size:13px;}
+.cd-ev.next .cd-ev-top .sc{color:#FFF5E1;}
+.brand .sub{color:rgba(255,245,225,.85);}
+.event-block.next .event-head h2{font-weight:600;}
